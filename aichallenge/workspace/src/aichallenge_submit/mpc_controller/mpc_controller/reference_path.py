@@ -1,6 +1,6 @@
 import numpy as np
 import math
-from map import Map, Obstacle
+from .map import Map, Obstacle
 from skimage.draw import line_aa
 import matplotlib.pyplot as plt
 from scipy import sparse

@@ -1,4 +1,4 @@
-from map import Map
+from .map import Map
 import matplotlib.pyplot as plt
 import numpy as np
 import math
