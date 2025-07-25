@@ -23,13 +23,22 @@ class MPCController(Node):
         super().__init__('mpc_controller')
 
         # ROS 2のパラメータ宣言
-        self.declare_parameter('wheel_base', 1.5)
+        self.declare_parameter('wheel_base', 2.14)
         self.declare_parameter('map_file_path', 'default_map.pgm')
         self.declare_parameter('raceline_file_path', 'default_raceline.csv')
         self.declare_parameter('map_origin_x', 89608.61776988552)
         self.declare_parameter('map_origin_y', 43116.40095341299)
         self.declare_parameter('map_resolution', 0.1)
         self.declare_parameter('map_occupied_thresh', 165.75) # 0.65 * 255
+        self.declare_parameter('N', 30)
+        self.declare_parameter('Q1', 1.0)
+        self.declare_parameter('Q2', 0.0)
+        self.declare_parameter('Q3', 0.0)
+        self.declare_parameter('R1', 0.5)
+        self.declare_parameter('R2', 0.0)
+        self.declare_parameter('QN1', 1.0)
+        self.declare_parameter('QN2', 0.0)
+        self.declare_parameter('QN3', 0.0)
 
 
         # PublisherとSubscriberの設定
@@ -61,9 +70,16 @@ class MPCController(Node):
         ]
         map_resolution = self.get_parameter('map_resolution').get_parameter_value().double_value
         map_occupied_thresh = self.get_parameter('map_occupied_thresh').get_parameter_value().double_value
-
-        self.get_logger().info(f"Loading map from: {map_file}")
-        self.get_logger().info(f"Loading raceline from: {raceline_file_path}")
+        N = self.get_parameter('N').get_parameter_value().integer_value
+        Q1 = self.get_parameter('Q1').get_parameter_value().double_value
+        Q2 = self.get_parameter('Q2').get_parameter_value().double_value
+        Q3 = self.get_parameter('Q3').get_parameter_value().double_value
+        R1 = self.get_parameter('R1').get_parameter_value().double_value
+        R2 = self.get_parameter('R2').get_parameter_value().double_value
+        QN1 = self.get_parameter('QN1').get_parameter_value().double_value
+        QN2 = self.get_parameter('QN2').get_parameter_value().double_value
+        QN3 = self.get_parameter('QN3').get_parameter_value().double_value
+        
         map = Map(file_path=map_file, origin=map_origin, resolution=map_resolution, threshold_occupied=map_occupied_thresh)
         
         raceline_data = pd.read_csv(raceline_file_path)
@@ -83,16 +99,13 @@ class MPCController(Node):
         wheel_base = self.get_parameter('wheel_base').get_parameter_value().double_value
         self.car = BicycleModel(length=wheel_base, width=0.7, reference_path=reference_path, Ts=0.05)
 
-        N = 30
-        #Q = sparse.diags([1.0, 0.0, 0.0])
-        Q = sparse.diags([1.0, 0.01, 0.0]) # ヨー角偏差(e_psi)のペナルティを追加
-        #R = sparse.diags([0.5, 0.0])        
-        R = sparse.diags([0.5, 0.5]) # ステアリングのペナルティを大きくする
-        QN = sparse.diags([1.0, 0.0, 0.0])
-        v_max = 15.0
-        delta_max = 0.66
+        Q = sparse.diags([Q1, Q2, Q3])
+        R = sparse.diags([R1, R2])
+        QN = sparse.diags([QN1, QN2, QN3])
+        v_max = 35.0
+        delta_max = 1.0
         #ay_max = 4.0
-        ay_max = 8.0  # m/s^2  # より高い横Gを許容
+        ay_max = 5.0  # m/s^2  # より高い横Gを許容
         InputConstraints = {'umin': np.array([0.0, -np.tan(delta_max)/self.car.length]),
                             'umax': np.array([v_max, np.tan(delta_max)/self.car.length])}
         StateConstraints = {'xmin': np.array([-np.inf, -np.inf, -np.inf]),
@@ -101,7 +114,7 @@ class MPCController(Node):
         self.mpc = MPC(self.car, N, Q, R, QN, StateConstraints, InputConstraints, ay_max)
 
         a_min = -4.0  # m/s^2
-        a_max = 2.0  # m/s^2
+        a_max = 3.0  # m/s^2
         SpeedProfileConstraints = {'a_min': a_min, 'a_max': a_max, 'v_min': 0.0, 'v_max': v_max, 'ay_max': ay_max}
         self.car.reference_path.compute_speed_profile(SpeedProfileConstraints)
 
