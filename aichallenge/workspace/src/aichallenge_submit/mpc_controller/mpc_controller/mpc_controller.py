@@ -24,6 +24,13 @@ class MPCController(Node):
 
         # ROS 2のパラメータ宣言
         self.declare_parameter('wheel_base', 1.5)
+        self.declare_parameter('map_file_path', 'default_map.pgm')
+        self.declare_parameter('raceline_file_path', 'default_raceline.csv')
+        self.declare_parameter('map_origin_x', 89608.61776988552)
+        self.declare_parameter('map_origin_y', 43116.40095341299)
+        self.declare_parameter('map_resolution', 0.1)
+        self.declare_parameter('map_occupied_thresh', 165.75) # 0.65 * 255
+
 
         # PublisherとSubscriberの設定
         qos_kinematic_state = QoSProfile(
@@ -46,14 +53,19 @@ class MPCController(Node):
 
     def initialize_mpc(self):
         # パッケージの共有ディレクトリのパスを取得
-        pkg_share_path = get_package_share_directory('mpc_controller')
-        map_file = '/aichallenge/workspace/src/aichallenge_submit/mpc_controller/mpc_controller/maps/occupancy_grid_map.pgm'
-        map_origin = [89608.61776988552, 43116.40095341299]
-        map_resolution = 0.1
-        map_occupied_thresh = 0.65 * 255
+        map_file = self.get_parameter('map_file_path').get_parameter_value().string_value
+        raceline_file_path = self.get_parameter('raceline_file_path').get_parameter_value().string_value
+        map_origin = [
+            self.get_parameter('map_origin_x').get_parameter_value().double_value,
+            self.get_parameter('map_origin_y').get_parameter_value().double_value
+        ]
+        map_resolution = self.get_parameter('map_resolution').get_parameter_value().double_value
+        map_occupied_thresh = self.get_parameter('map_occupied_thresh').get_parameter_value().double_value
+
+        self.get_logger().info(f"Loading map from: {map_file}")
+        self.get_logger().info(f"Loading raceline from: {raceline_file_path}")
         map = Map(file_path=map_file, origin=map_origin, resolution=map_resolution, threshold_occupied=map_occupied_thresh)
         
-        raceline_file_path = '/aichallenge/workspace/src/aichallenge_submit/mpc_controller/mpc_controller/maps/raceline_manual_20250705.csv'
         raceline_data = pd.read_csv(raceline_file_path)
         wp_x = raceline_data['x'].tolist()
         wp_y = raceline_data['y'].tolist()
@@ -73,11 +85,9 @@ class MPCController(Node):
 
         N = 30
         #Q = sparse.diags([1.0, 0.0, 0.0])
-        # ヨー角偏差(e_psi)のペナルティを追加
-        Q = sparse.diags([1.0, 0.01, 0.0]) # 2番目の要素を0.0から0.1に変更
-        #R = sparse.diags([0.5, 0.0])
-        # ステアリングのペナルティを大きくする
-        R = sparse.diags([0.5, 0.8]) 
+        Q = sparse.diags([1.0, 0.01, 0.0]) # ヨー角偏差(e_psi)のペナルティを追加
+        #R = sparse.diags([0.5, 0.0])        
+        R = sparse.diags([0.5, 0.5]) # ステアリングのペナルティを大きくする
         QN = sparse.diags([1.0, 0.0, 0.0])
         v_max = 15.0
         delta_max = 0.66

@@ -115,17 +115,18 @@
     <!-- scenario_planning -->
     <group>
       <push-ros-namespace namespace="scenario_planning"/>
-
       <!-- Customizable -->
       <node pkg="simple_trajectory_generator" exec="simple_trajectory_generator_node" name="simple_trajectory_generator" output="screen">
-            <param name="csv_path" value="$(find-pkg-share simple_trajectory_generator)/data/raceline_awsim_15km.csv"/>
+            <param name="csv_path" value="$(find-pkg-share simple_trajectory_generator)/data/raceline_manual_20250705.csv"/>
             <param name="z" value="6.5"/>
       </node>
-      
     </group>
+
+
   </group>
 
   <!-- Pure Pursuit -->
+  <!--  
   <let name="steering_tire_angle_gain_var" value="1.0" if="$(var simulation)"/>
   <let name="steering_tire_angle_gain_var" value="1.639" unless="$(var simulation)"/>
 
@@ -141,7 +142,19 @@
     <remap from="input/trajectory" to="/planning/scenario_planning/trajectory"/>
     <remap from="output/control_cmd" to="/control/command/control_cmd"/>
   </node>
+  -->
+    
+  <!-- MPC -->
+  <node pkg="mpc_controller" exec="mpc_controller_node" name="mpc_controller" output="screen">
+    <param name="wheel_base" value="1.5" />
 
+    <param name="map_file_path" value="$(find-pkg-share mpc_controller)/maps/occupancy_grid_map.pgm" />
+    <param name="raceline_file_path" value="$(find-pkg-share mpc_controller)/maps/raceline_manual_20250705.csv" />
+    
+    <param name="map_origin_x" value="89608.61776988552"/>
+    <param name="map_origin_y" value="43116.40095341299"/>
+    <param name="map_resolution" value="0.1"/>
+    <param name="map_occupied_thresh" value="165.75"/> </node>
   <!-- Map -->
   <group>
     <push-ros-namespace namespace="map"/>
