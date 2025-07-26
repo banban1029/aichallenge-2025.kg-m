@@ -95,7 +95,7 @@ class MPCController(Node):
         # Create smoothed reference path
         reference_path = ReferencePath(map, wp_x, wp_y, path_resolution,
                                        smoothing_distance=smoothing_distance, 
-                                       max_width=5.0, # Adjust based on your track
+                                       max_width=4.0, # Adjust based on your track
                                        circular=True) # The provided data is likely not circular
         wheel_base = self.get_parameter('wheel_base').get_parameter_value().double_value
         self.car = BicycleModel(length=wheel_base, width=0.3, reference_path=reference_path, Ts=0.05)
@@ -154,7 +154,7 @@ class MPCController(Node):
         cmd.lateral.steering_tire_angle = np.arctan(u[1] * self.car.length)
         # calc longitudinal speed and acceleration
         current_longitudinal_vel = msg.twist.twist.linear.x
-        speed_proportional_gain_ = 5.0
+        speed_proportional_gain_ = 1.0
         cmd.longitudinal.acceleration = speed_proportional_gain_ * (u[0] - current_longitudinal_vel);
 
         self.pub_cmd_.publish(cmd)
