@@ -147,13 +147,19 @@ class MPC:
         u = np.hstack([ueq, uineq])
 
         # Set cost matrices
-        P = sparse.block_diag([sparse.kron(sparse.eye(self.N), self.Q), self.QN,
-             sparse.kron(sparse.eye(self.N), self.R)], format='csc')
-        q = np.hstack(
-            [-np.tile(self.Q.diagonal(), self.N) * xr[:-self.nx],
-             -self.QN.dot(xr[-self.nx:]),
-             -np.tile(self.R.diagonal(), self.N) * ur])
-
+        decay_factor = 0.90  # 減衰率 (0 < factor <= 1.0)。1.0に近いほど変化が緩やかになる
+        Q_decayed = []
+        R_decayed = []
+        for n in range(self.N):
+            Q_decayed.append(self.Q * (decay_factor ** n))
+            R_decayed.append(self.R * (decay_factor ** n))
+        P = sparse.block_diag(Q_decayed + [self.QN] + R_decayed, format='csc')
+        q_Q = []
+        q_R = []
+        for n in range(self.N):
+            q_Q.append(-Q_decayed[n].diagonal() * xr[self.nx * (n + 1): self.nx * (n + 2)])
+            q_R.append(-R_decayed[n].diagonal() * ur[self.nu * n: self.nu * (n + 1)])
+        q = np.hstack(q_Q + [-self.QN.dot(xr[-self.nx:])] + q_R)
         # Initialize optimizer
         self.optimizer = osqp.OSQP()
         self.optimizer.setup(P=P, q=q, A=A, l=l, u=u, verbose=False)
