@@ -147,7 +147,7 @@ class MPC:
         u = np.hstack([ueq, uineq])
 
         # Set cost matrices
-        decay_factor = 0.90  # 減衰率 (0 < factor <= 1.0)。1.0に近いほど変化が緩やかになる
+        decay_factor = 0.95  # 減衰率 (0 < factor <= 1.0)。1.0に近いほど変化が緩やかになる
         Q_decayed = []
         R_decayed = []
         for n in range(self.N):

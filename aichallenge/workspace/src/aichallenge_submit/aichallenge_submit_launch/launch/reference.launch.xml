@@ -63,7 +63,7 @@
 
     <!-- Localization -->
     
-  <let name="pose_additional_delay_var" value="0.342" />
+  <let name="pose_additional_delay_var" value="0.28" />
   <group>
     <push-ros-namespace namespace="localization"/>
     <include file="$(find-pkg-share gyro_odometer)/launch/gyro_odometer.launch.xml">
@@ -114,7 +114,7 @@
     
   <!-- MPC -->
   <node pkg="mpc_controller" exec="mpc_controller_node" name="mpc_controller" output="screen">
-    <param name="wheel_base" value="2.14" />
+    <param name="wheel_base" value="1.087" />
     <param name="map_file_path" value="$(find-pkg-share mpc_controller)/maps/occupancy_grid_map.pgm" />
     <param name="raceline_file_path" value="$(find-pkg-share mpc_controller)/maps/raceline_manual_20250726.csv" />
     
@@ -125,12 +125,12 @@
     <param name="N" value="20" />
     <param name="Q1" value="0.22" />
     <param name="Q2" value="0.22" />
-    <param name="Q3" value="1.0" />
+    <param name="Q3" value="2.0" />
     <param name="R1" value="0.0" />
     <param name="R2" value="2.5" />
     <param name="QN1" value="0.6" />
     <param name="QN2" value="0.7" />
-    <param name="QN3" value="1.0" />
+    <param name="QN3" value="2.5" />
   </node>
     
   <group>
