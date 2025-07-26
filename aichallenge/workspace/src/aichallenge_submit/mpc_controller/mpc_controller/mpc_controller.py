@@ -32,13 +32,13 @@ class MPCController(Node):
         self.declare_parameter('map_occupied_thresh', 165.75) # 0.65 * 255
         self.declare_parameter('N', 30)
         self.declare_parameter('Q1', 1.0)
-        self.declare_parameter('Q2', 0.0)
-        self.declare_parameter('Q3', 0.0)
-        self.declare_parameter('R1', 0.5)
-        self.declare_parameter('R2', 0.0)
-        self.declare_parameter('QN1', 1.0)
-        self.declare_parameter('QN2', 0.0)
-        self.declare_parameter('QN3', 0.0)
+        self.declare_parameter('Q2', 0.1)
+        self.declare_parameter('Q3', 1.0586)
+        self.declare_parameter('R1', 0.1)
+        self.declare_parameter('R2', 0.1)
+        self.declare_parameter('QN1', 0.62)
+        self.declare_parameter('QN2', 0.71)
+        self.declare_parameter('QN3', 0.3)
 
 
         # PublisherとSubscriberの設定
@@ -47,7 +47,8 @@ class MPCController(Node):
             history=HistoryPolicy.KEEP_LAST,
             depth=1
         )
-        self.pub_cmd_ = self.create_publisher(AckermannControlCommand, '/control/command/control_cmd', 1)
+        #self.pub_cmd_ = self.create_publisher(AckermannControlCommand, '/control/command/control_cmd', 1)
+        self.pub_cmd_ = self.create_publisher(AckermannControlCommand, '/awsim/control_cmd', 1)
         self.sub_kinematics_ = self.create_subscription(
             Odometry, '/localization/kinematic_state', self.kinematics_callback, qos_kinematic_state)
         #self.sub_trajectory_ = self.create_subscription(
@@ -89,7 +90,7 @@ class MPCController(Node):
         # The path resolution and smoothing are handled by the detailed CSV data,
         # so we can adjust the ReferencePath parameters.
         path_resolution = 0.5  # A small value, since the CSV is dense
-        smoothing_distance = 2 # Smoothing is less needed
+        smoothing_distance = 0 # Smoothing is less needed
 
         # Create smoothed reference path
         reference_path = ReferencePath(map, wp_x, wp_y, path_resolution,
@@ -97,15 +98,15 @@ class MPCController(Node):
                                        max_width=5.0, # Adjust based on your track
                                        circular=True) # The provided data is likely not circular
         wheel_base = self.get_parameter('wheel_base').get_parameter_value().double_value
-        self.car = BicycleModel(length=wheel_base, width=0.7, reference_path=reference_path, Ts=0.05)
+        self.car = BicycleModel(length=wheel_base, width=0.3, reference_path=reference_path, Ts=0.05)
 
         Q = sparse.diags([Q1, Q2, Q3])
         R = sparse.diags([R1, R2])
         QN = sparse.diags([QN1, QN2, QN3])
-        v_max = 35.0
+        v_max = 10.0
         delta_max = 1.0
         #ay_max = 4.0
-        ay_max = 5.0  # m/s^2  # より高い横Gを許容
+        ay_max = 100.0  # m/s^2  # より高い横Gを許容
         InputConstraints = {'umin': np.array([0.0, -np.tan(delta_max)/self.car.length]),
                             'umax': np.array([v_max, np.tan(delta_max)/self.car.length])}
         StateConstraints = {'xmin': np.array([-np.inf, -np.inf, -np.inf]),
@@ -113,8 +114,8 @@ class MPCController(Node):
 
         self.mpc = MPC(self.car, N, Q, R, QN, StateConstraints, InputConstraints, ay_max)
 
-        a_min = -4.0  # m/s^2
-        a_max = 3.0  # m/s^2
+        a_min = -5.0  # m/s^2
+        a_max = 5.0  # m/s^2
         SpeedProfileConstraints = {'a_min': a_min, 'a_max': a_max, 'v_min': 0.0, 'v_max': v_max, 'ay_max': ay_max}
         self.car.reference_path.compute_speed_profile(SpeedProfileConstraints)
 
@@ -153,7 +154,7 @@ class MPCController(Node):
         cmd.lateral.steering_tire_angle = np.arctan(u[1] * self.car.length)
         # calc longitudinal speed and acceleration
         current_longitudinal_vel = msg.twist.twist.linear.x
-        speed_proportional_gain_ = 1.0
+        speed_proportional_gain_ = 5.0
         cmd.longitudinal.acceleration = speed_proportional_gain_ * (u[0] - current_longitudinal_vel);
 
         self.pub_cmd_.publish(cmd)
