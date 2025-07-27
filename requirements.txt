@@ -6,6 +6,3 @@ ecos
 pandas
 plotly
 kaleido
-osqp
-scikit-image
-transforms3d==0.4.2
