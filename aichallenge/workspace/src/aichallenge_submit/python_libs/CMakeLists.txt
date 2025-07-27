@@ -25,7 +25,7 @@ endif()
 find_package(Python3 REQUIRED)
 add_custom_target(pip_install_deps ALL
   COMMAND
-    ${Python3_EXECUTABLE} -m pip install scikit-image "transforms3d==0.4.2"
+    ${Python3_EXECUTABLE} -m pip install scikit-image "transforms3d==0.4.2" "pandas==1.3.5" "numpy==1.26.4"
   COMMENT "Installing Python dependencies: scikit-image, transforms3d"
   VERBATIM
 )
