@@ -1,5 +1,13 @@
 #!/bin/bash
 
+# dash モジュールが存在するか確認
+if ! python3 -c "import dash" 2>/dev/null; then
+    echo "dash not found. Installing dash==3.1.1..."
+    pip install dash==3.1.1
+else
+    echo "dash is already installed."
+fi
+
 # Create a temporary file to store process IDs
 PID_FILE=$(mktemp)
 echo "Process ID file: $PID_FILE"
