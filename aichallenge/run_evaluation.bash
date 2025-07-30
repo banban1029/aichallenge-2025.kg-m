@@ -4,6 +4,15 @@
 PID_FILE=$(mktemp)
 echo "Process ID file: $PID_FILE"
 
+# 一度だけタイムスタンプ作成・環境変数設定
+export OUTPUT_TIMESTAMP=$(date +%Y%m%d-%H%M%S)
+
+# 共通の出力ディレクトリ
+OUTPUT_DIRECTORY="/output/${OUTPUT_TIMESTAMP}"
+mkdir -p "$OUTPUT_DIRECTORY"
+cd "$OUTPUT_DIRECTORY" || exit
+ln -nfs "$OUTPUT_DIRECTORY" ../latest
+
 # recursively get child processes
 get_child_pids() {
     local parent_pid=$1
@@ -180,6 +189,14 @@ echo "$PID_AUTOWARE" >>"$PID_FILE"
 get_child_pids "$PID_AUTOWARE"
 sleep 3
 
+# Topic record
+echo "Start log record"
+nohup python3 /aichallenge/log_record.py "$OUTPUT_TIMESTAMP" > log_record.log 2>&1 &
+PID_LOGGER=$!
+echo "Topic Logger PID: $PID_LOGGER"
+echo "$PID_LOGGER" >>"$PID_FILE"
+get_child_pids "$PID_LOGGER"
+
 # run updater
 (
     while true; do
@@ -209,6 +226,7 @@ nohup ros2 bag record -a -o rosbag2_autoware >/dev/null 2>&1 &
 PID_ROSBAG=$!
 echo "ROS Bag PID: $PID_ROSBAG"
 echo "$PID_ROSBAG" >>"$PID_FILE"
+
 # recursively get child processes
 get_child_pids "$PID_ROSBAG"
 
@@ -220,9 +238,19 @@ echo "Stop screen capture"
 bash /aichallenge/publish.bash screen
 sleep 3
 
+# Stop log_record
+if [[ -n $PID_LOGGER ]] && kill -0 "$PID_LOGGER" 2>/dev/null; then
+    graceful_shutdown "$PID_LOGGER" 3
+fi
+
 # Convert result
 echo "Convert result"
-python3 /aichallenge/workspace/src/aichallenge_system/script/result-converter.py 60 11
+python3 /aichallenge/workspace/src/aichallenge_system/script/result-converter.py 60 11 "$OUTPUT_TIMESTAMP"
+
+# 可視化ツール
+echo "Run log_analyze.py"
+python3 /aichallenge/log_analyze.py "$OUTPUT_TIMESTAMP"
 
 # If AWSIM finished naturally, we'll proceed with the rest of the cleanup
 cleanup
+
