@@ -117,16 +117,13 @@
       <push-ros-namespace namespace="scenario_planning"/>
 
       <!-- Customizable -->
-      <!-- <node pkg="simple_trajectory_generator" exec="simple_trajectory_generator_node" name="simple_trajectory_generator" output="screen">
+      <node pkg="simple_trajectory_generator" exec="simple_trajectory_generator_node" name="simple_trajectory_generator" output="screen">
             <param name="csv_path" value="$(find-pkg-share simple_trajectory_generator)/data/raceline_awsim_30km.csv"/>
             <param name="z" value="6.5"/>
-      </node> -->
+      </node>
       
     </group>
   </group>
-
-  <!-- trajectory_loader -->
-  <node pkg="trajectory_loader" exec="trajectory_loader" name="trajectory_loader" output="screen"/>
 
   <!-- trajectory_follower -->
   <include file="$(find-pkg-share aichallenge_submit_launch)/launch/trajectory_follower.launch.xml"/>
