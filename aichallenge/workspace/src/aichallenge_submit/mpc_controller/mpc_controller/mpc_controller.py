@@ -47,8 +47,9 @@ class MPCController(Node):
             history=HistoryPolicy.KEEP_LAST,
             depth=1
         )
-        #self.pub_cmd_ = self.create_publisher(AckermannControlCommand, '/control/command/control_cmd', 1)
-        self.pub_cmd_ = self.create_publisher(AckermannControlCommand, '/awsim/control_cmd', 1)
+        self.pub_cmd_ = self.create_publisher(AckermannControlCommand, '/control/command/control_cmd', 1)
+        self.pub_cmd_direct_ = self.create_publisher(AckermannControlCommand, '/awsim/control_cmd', 1)
+        self.pub_cmd_act_ = self.create_publisher(AckermannControlCommand, '/control/command/actuation_cmd', 1)
         self.sub_kinematics_ = self.create_subscription(
             Odometry, '/localization/kinematic_state', self.kinematics_callback, qos_kinematic_state)
         #self.sub_trajectory_ = self.create_subscription(
@@ -106,7 +107,7 @@ class MPCController(Node):
         v_max = 10.0
         delta_max = 1.0
         #ay_max = 4.0
-        ay_max = 100.0  # m/s^2  # より高い横Gを許容
+        ay_max = 100000.0  # m/s^2  # より高い横Gを許容
         InputConstraints = {'umin': np.array([0.0, -np.tan(delta_max)/self.car.length]),
                             'umax': np.array([v_max, np.tan(delta_max)/self.car.length])}
         StateConstraints = {'xmin': np.array([-np.inf, -np.inf, -np.inf]),
@@ -154,10 +155,14 @@ class MPCController(Node):
         cmd.lateral.steering_tire_angle = np.arctan(u[1] * self.car.length)
         # calc longitudinal speed and acceleration
         current_longitudinal_vel = msg.twist.twist.linear.x
-        speed_proportional_gain_ = 1.0
-        cmd.longitudinal.acceleration = speed_proportional_gain_ * (u[0] - current_longitudinal_vel);
-
+        speed_proportional_gain_ = 5.0
+        if(current_longitudinal_vel >= 34/3.6):
+            speed_proportional_gain_ = 1.0
+        cmd.longitudinal.acceleration = speed_proportional_gain_ * (u[0] - current_longitudinal_vel)
+        
         self.pub_cmd_.publish(cmd)
+        self.pub_cmd_direct_.publish(cmd)
+        self.pub_cmd_act_.publish(cmd)
         
     def trajectory_callback(self, msg: Trajectory):
         pass
