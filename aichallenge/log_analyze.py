@@ -30,7 +30,7 @@ df['speed_kmh'] = df['speed_abs'] * 3.6
 
 # === 目標軌道読み込み ===
 # aichallenge/workspace/src/aichallenge_submit/aichallenge_submit_launch/launch/reference.launch.xml
-raceline = pd.read_csv("/aichallenge/workspace/src/aichallenge_submit/simple_trajectory_generator/data/raceline_awsim_15km.csv")
+raceline = pd.read_csv("/aichallenge/workspace/src/aichallenge_submit/simple_trajectory_generator/data/raceline_awsim_30km.csv")
 raceline_x = raceline['x'].values
 raceline_y = raceline['y'].values
 
