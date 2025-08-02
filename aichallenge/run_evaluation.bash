@@ -13,7 +13,8 @@ PID_FILE=$(mktemp)
 echo "Process ID file: $PID_FILE"
 
 # 一度だけタイムスタンプ作成・環境変数設定
-export OUTPUT_TIMESTAMP=$(date +%Y%m%d-%H%M%S)
+OUTPUT_TIMESTAMP=$(date +%Y%m%d-%H%M%S)
+export OUTPUT_TIMESTAMP
 
 # 共通の出力ディレクトリ
 OUTPUT_DIRECTORY="/output/${OUTPUT_TIMESTAMP}"
@@ -199,7 +200,7 @@ sleep 3
 
 # Topic record
 echo "Start log record"
-nohup python3 /aichallenge/log_record.py "$OUTPUT_TIMESTAMP" > log_record.log 2>&1 &
+nohup python3 /aichallenge/log_record.py "$OUTPUT_TIMESTAMP" >log_record.log 2>&1 &
 PID_LOGGER=$!
 echo "Topic Logger PID: $PID_LOGGER"
 echo "$PID_LOGGER" >>"$PID_FILE"
@@ -261,4 +262,3 @@ python3 /aichallenge/log_analyze.py "$OUTPUT_TIMESTAMP"
 
 # If AWSIM finished naturally, we'll proceed with the rest of the cleanup
 cleanup
-
