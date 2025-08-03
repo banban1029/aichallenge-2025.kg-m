@@ -111,30 +111,28 @@
 
   
   
-    
+  <node pkg="e2e_controller" exec="e2e_controller_node" name="e2e_controller" output="screen"/>
   <!-- MPC -->
-  <node pkg="mpc_controller" exec="mpc_controller_node" name="mpc_controller" output="screen">
+  <!-- <node pkg="mpc_controller" exec="mpc_controller_node" name="mpc_controller" output="screen">
     <param name="wheel_base" value="1.087" />
     <param name="map_file_path" value="$(find-pkg-share mpc_controller)/maps/occupancy_grid_map.pgm" />
-    <!-- <param name="raceline_file_path" value="$(find-pkg-share mpc_controller)/maps/raceline_manual_20250726.csv" /> -->
-    <param name="raceline_file_path" value="$(find-pkg-share mpc_controller)/maps/raceline_awsim_30km.csv" />
+    <param name="raceline_file_path" value="$(find-pkg-share mpc_controller)/maps/raceline_manual_20250726.csv" /> -->
+    <!-- <param name="raceline_file_path" value="$(find-pkg-share mpc_controller)/maps/raceline_awsim_30km.csv" /> -->
     
-    <param name="map_origin_x" value="89608.61776988552" />
+    <!-- <param name="map_origin_x" value="89608.61776988552" />
     <param name="map_origin_y" value="43116.40095341299" />
     <param name="map_resolution" value="0.1" />
     <param name="map_occupied_thresh" value="165.75" />
     <param name="N" value="20" />
     <param name="Q1" value="0.22" />
     <param name="Q2" value="0.22" />
-    <!-- editable -->
-    <param name="Q3" value="2.3" />
+    <param name="Q3" value="1.0" />
     <param name="R1" value="0.0" />
     <param name="R2" value="2.5" />
     <param name="QN1" value="0.6" />
     <param name="QN2" value="0.7" />
-    <!-- editable -->
-    <param name="QN3" value="2.9" />
-  </node>
+    <param name="QN3" value="1.0" />
+  </node> -->
     
   <group>
     <push-ros-namespace namespace="map"/>
