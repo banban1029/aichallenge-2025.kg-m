@@ -194,7 +194,7 @@ class MPC:
             control_signals[1::2] = np.arctan(control_signals[1::2] *
                                               self.model.length)
             v = control_signals[0]
-            delta = control_signals[1]
+            delta = control_signals[3]*1.4
 
             # Update control signals
             self.current_control = control_signals

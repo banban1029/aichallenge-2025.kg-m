@@ -99,7 +99,7 @@ class MPCController(Node):
                                        max_width=4.0, # Adjust based on your track
                                        circular=True) # The provided data is likely not circular
         wheel_base = self.get_parameter('wheel_base').get_parameter_value().double_value
-        self.car = BicycleModel(length=wheel_base, width=0.3, reference_path=reference_path, Ts=0.05)
+        self.car = BicycleModel(length=wheel_base, width=0.1, reference_path=reference_path, Ts=0.05)
 
         Q = sparse.diags([Q1, Q2, Q3])
         R = sparse.diags([R1, R2])
@@ -152,13 +152,16 @@ class MPCController(Node):
         cmd.longitudinal.stamp = cmd.stamp
         cmd.longitudinal.speed = u[0]
         cmd.lateral.stamp = cmd.stamp
-        cmd.lateral.steering_tire_angle = np.arctan(u[1] * self.car.length)
+        cmd.lateral.steering_tire_angle = u[1]
         # calc longitudinal speed and acceleration
         current_longitudinal_vel = msg.twist.twist.linear.x
-        speed_proportional_gain_ = 5.0
+        speed_proportional_gain_ = 10.0
         if(current_longitudinal_vel >= 34/3.6):
-            speed_proportional_gain_ = 1.0
-        cmd.longitudinal.acceleration = speed_proportional_gain_ * (u[0] - current_longitudinal_vel)
+            speed_proportional_gain_ = 1.8
+        acceleration_tmp = speed_proportional_gain_ * (u[0] - current_longitudinal_vel)
+        MAX_ACCEL = 100.0
+        MIN_ACCEL = -0.3
+        cmd.longitudinal.acceleration = max(MIN_ACCEL, min(acceleration_tmp, MAX_ACCEL))
         
         self.pub_cmd_.publish(cmd)
         self.pub_cmd_direct_.publish(cmd)
