@@ -155,14 +155,17 @@ class MPCController(Node):
         cmd.lateral.steering_tire_angle = u[1]
         # calc longitudinal speed and acceleration
         current_longitudinal_vel = msg.twist.twist.linear.x
-        speed_proportional_gain_ = 10.0
-        if(current_longitudinal_vel >= 34/3.6):
-            speed_proportional_gain_ = 1.8
-        acceleration_tmp = speed_proportional_gain_ * (u[0] - current_longitudinal_vel)
-        MAX_ACCEL = 100.0
+        MAX_ACCEL = 120.0
         MIN_ACCEL = -0.3
-        cmd.longitudinal.acceleration = max(MIN_ACCEL, min(acceleration_tmp, MAX_ACCEL))
-        
+        if(current_longitudinal_vel >= 34.4/3.6):
+            speed_proportional_gain_ = 1.8
+            acceleration_tmp = speed_proportional_gain_ * (u[0] - current_longitudinal_vel)
+            cmd.longitudinal.acceleration = max(MIN_ACCEL, min(acceleration_tmp, MAX_ACCEL))
+        else:
+            speed_proportional_gain_ = 10.0
+            MIN_ACCEL = 20.0
+            acceleration_tmp = speed_proportional_gain_ * (u[0] - current_longitudinal_vel)
+            cmd.longitudinal.acceleration = max(MIN_ACCEL, min(acceleration_tmp, MAX_ACCEL))                    
         self.pub_cmd_.publish(cmd)
         self.pub_cmd_direct_.publish(cmd)
         self.pub_cmd_act_.publish(cmd)
