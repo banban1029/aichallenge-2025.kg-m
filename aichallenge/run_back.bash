@@ -16,6 +16,15 @@ else
     echo "scikit-learn is already installed."
 fi
 
+# xdotool for back command
+if ! command -v xdotool >/dev/null 2>&1; then
+    echo "xdotool not found. Installing..."
+    sudo apt update
+    sudo apt install -y xdotool
+else
+    echo "xdotool is already installed. Skipping installation."
+fi
+
 # Create a temporary file to store process IDs
 PID_FILE=$(mktemp)
 echo "Process ID file: $PID_FILE"
@@ -196,6 +205,52 @@ echo "$PID_AWSIM" >"$PID_FILE"
 get_child_pids "$PID_AWSIM"
 sleep 3
 
+#################################################################################
+# Confirm AWSIM WIN_ID ALL
+while true; do
+    xdotool search --name AWSIM 2>/dev/null
+    if [ $? -eq 0 ]; then
+        break
+    fi
+    sleep 0.5
+done
+
+# WIN_ID=90177544 
+# IDによってはうまくいかない, 2つでてたら桁数大きいやつで
+
+# Use -onlyvisible to get only AWSIM windows visible on screen
+while true; do
+    WIN_ID=$(xdotool search --name --onlyvisible AWSIM 2>/dev/null | head -n 1)
+    if [ -n "$WIN_ID" ]; then
+        printf "WIN_ID=%s\n" "$WIN_ID"
+        break
+    fi
+    sleep 0.5
+done
+
+echo $WIN_ID
+
+# Wait 5 seconds after AWSIM window is found
+sleep 5
+
+# back command
+xdotool windowactivate $WIN_ID
+sleep 0.2
+xdotool key Shift+r
+sleep 0.2
+xdotool key Shift+r
+sleep 0.2
+xdotool keydown Up
+sleep 3.5
+xdotool keyup Up
+sleep 0.2
+xdotool key Shift+p
+sleep 2
+xdotool key Shift+d
+
+sleep 2
+#################################################################################
+
 # Start Autoware with nohup
 echo "Start Autoware"
 nohup /aichallenge/run_autoware.bash awsim >autoware.log 2>&1 &
@@ -246,6 +301,36 @@ echo "$PID_ROSBAG" >>"$PID_FILE"
 
 # recursively get child processes
 get_child_pids "$PID_ROSBAG"
+
+#################################################################################
+sleep 2
+
+# On Manual
+eval $(xdotool getwindowgeometry --shell $WIN_ID)
+CLICK_X=$(( X + WIDTH - 30 ))
+CLICK_Y=$(( Y - 20 ))
+xdotool windowactivate $WIN_ID
+sleep 0.2
+xdotool mousemove $CLICK_X $CLICK_Y click 1
+
+# On Accell !! 
+xdotool windowactivate $WIN_ID
+sleep 0.2
+xdotool key Shift+d
+sleep 0.2
+xdotool keydown Up
+sleep 2.0
+xdotool keyup Up
+sleep 0.5
+
+# On Auto
+eval $(xdotool getwindowgeometry --shell $WIN_ID)
+CLICK_X=$(( X + WIDTH - 30 ))
+CLICK_Y=$(( Y - 20 ))
+xdotool windowactivate $WIN_ID
+sleep 0.2
+xdotool mousemove $CLICK_X $CLICK_Y click 1
+#################################################################################
 
 # Wait for AWSIM to finish (this is the main process we're waiting for)
 wait "$PID_AWSIM"
