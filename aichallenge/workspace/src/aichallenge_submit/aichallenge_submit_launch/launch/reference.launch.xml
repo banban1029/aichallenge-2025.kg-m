@@ -124,14 +124,14 @@
     <param name="map_resolution" value="0.1" />
     <param name="map_occupied_thresh" value="165.75" />
     <param name="N" value="20" />
-    <param name="Q1" value="0.2" />
-    <param name="Q2" value="0.5" />
-    <param name="Q3" value="2.4" />
+    <param name="Q1" value="0.201" />
+    <param name="Q2" value="0.429" />
+    <param name="Q3" value="2.52" />
     <param name="R1" value="0.0" />
-    <param name="R2" value="2.15" />
-    <param name="QN1" value="0.9" />
-    <param name="QN2" value="0.9" />
-    <param name="QN3" value="2.5" />
+    <param name="R2" value="2.16" />
+    <param name="QN1" value="0.95" />
+    <param name="QN2" value="0.98" />
+    <param name="QN3" value="2.64" />
   </node>
     
   <group>
