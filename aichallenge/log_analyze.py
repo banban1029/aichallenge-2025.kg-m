@@ -10,10 +10,14 @@ import json
 import dash
 import threading
 import webbrowser
+import plotly.graph_objs as go
+from sklearn.linear_model import LinearRegression
+
 
 # === 引数から timestamp を受け取る ===
 parser = argparse.ArgumentParser()
 parser.add_argument("timestamp", nargs='?', default=None, help="Timestamp folder name under /output")
+parser.add_argument("--use_shift", action="store_true", default=False, help="Use lag shift when fitting steering command")
 args = parser.parse_args()
 
 DATE = args.timestamp if args.timestamp else "latest"
@@ -22,15 +26,25 @@ CSV_FILE = f"{BASE_OUTPUT_DIR}/log.csv"
 SUMMARY_JSON = f"{BASE_OUTPUT_DIR}/result-summary.json"
 os.makedirs(BASE_OUTPUT_DIR, exist_ok=True)
 
+
 # === データ読み込み ===
 df = pd.read_csv(CSV_FILE)
-df = df.dropna(subset=['position_x', 'position_y', 'longitudinal_velocity', 'ros_time'])
+df = df.dropna(subset=[
+    'ros_time', 'sim_elapsed',
+    'position_x', 'position_y',
+    'longitudinal_velocity',
+    'awsim_control_longitudinal_speed',
+    'steering_tire_angle',
+    'awsim_control_lateral_steering_tire_angle'
+])
 df['speed_abs'] = df['longitudinal_velocity'].abs()
 df['speed_kmh'] = df['speed_abs'] * 3.6
+df['sim_elapsed'] = df['sim_elapsed'].astype(float)
+
 
 # === 目標軌道読み込み ===
 # aichallenge/workspace/src/aichallenge_submit/aichallenge_submit_launch/launch/reference.launch.xml
-raceline = pd.read_csv("/aichallenge/workspace/src/aichallenge_submit/simple_trajectory_generator/data/raceline_awsim_15km.csv")
+raceline = pd.read_csv("/aichallenge/workspace/src/aichallenge_submit/simple_trajectory_generator/data/raceline_awsim_5km.csv")
 raceline_x = raceline['x'].values
 raceline_y = raceline['y'].values
 
@@ -74,11 +88,52 @@ if os.path.exists(SUMMARY_JSON):
     with open(SUMMARY_JSON, 'r') as f:
         summary = json.load(f)
 
-# === Dashアプリ ===
-app = Dash(__name__)
-app.title = "Distance/Speed/Lateral Offset ↔ Map Viewer"
+# === 線形モデル + ラグ補正によるフィッティング ===
+MAX_LAG = 50  # 試す最大ラグ
+best_score = -np.inf
+best_lag = 0
+best_model = None
 
-app.layout = html.Div([
+y_true = df['steering_tire_angle'].to_numpy()
+
+for lag in range(MAX_LAG):
+    y_cmd_shifted = df['awsim_control_lateral_steering_tire_angle'].shift(lag).to_numpy()
+    mask = ~np.isnan(y_cmd_shifted)
+    y_true_valid = y_true[mask]
+    y_cmd_valid = y_cmd_shifted[mask].reshape(-1, 1)
+
+    if len(y_true_valid) < 10:
+        continue
+
+    model = LinearRegression()
+    model.fit(y_cmd_valid, y_true_valid)
+    score = model.score(y_cmd_valid, y_true_valid)
+
+    if score > best_score:
+        best_score = score
+        best_lag = lag
+        best_model = model
+
+# === 最適モデルのパラメータ ===
+a = best_model.coef_[0]
+b = best_model.intercept_
+r2 = best_score
+
+# === 予測値をデータフレームに追加 ===
+if args.use_shift:
+    df['steering_cmd_shifted'] = df['awsim_control_lateral_steering_tire_angle'].shift(best_lag)
+else:
+    df['steering_cmd_shifted'] = df['awsim_control_lateral_steering_tire_angle']
+
+df['steering_cmd_fitted'] = df['steering_cmd_shifted'] * a + b
+
+
+# === Dashアプリ ===
+app = Dash(__name__, suppress_callback_exceptions=True)
+app.title = "Multi-page Dash App"
+
+# --- ページ1のレイアウト ---
+page1_layout = html.Div([
     html.H2(f"AIC2025 - Date: {DATE}"),
     dcc.Graph(id='speed-graph'),
     dcc.Graph(id='lateral-graph'),
@@ -104,6 +159,45 @@ app.layout = html.Div([
     )
 ])
 
+# --- ページ2のレイアウト ---
+page2_layout = html.Div([
+    html.H2("Steering Angle Model Fitting"),
+    html.Div([
+        html.Div(f"最適ラグ: {best_lag} (0.1秒単位)"),
+        html.Div(f"モデル: y = {a:.3f}x + {b:.3f}"),
+        html.Div(f"use_shift: {args.use_shift}"),
+        html.Div(f"決定係数 R² = {r2:.3f}"),
+        html.Div(f"Fitting Line = {a:.3f} × 指令角 (awsim_control_lateral_steering_tire_angle) + {b:.3f}"),
+        html.Div(f"実車角 (steering_tire_angle) ≈ Fitting Line"),
+    ], style={'marginBottom': '20px', 'fontSize': '20px'}),
+    dcc.Graph(
+        id='steering-fit-graph',
+        style={'height': '800px', 'width': '100%'}
+    )
+], style={'padding': '40px', 'maxWidth': '1600px', 'margin': '0 auto'})
+
+# --- 全体のレイアウト（Tabs） ---
+app.layout = html.Div([
+    dcc.Tabs(id="tabs", value='tab-1', children=[
+        dcc.Tab(label=f"AIC2025 - Date: {DATE}", value='tab-1'),
+        dcc.Tab(label=f"Steering Angle Model Fitting", value='tab-2'),
+    ]),
+    html.Div(id='tabs-content')
+])
+
+# --- タブ切り替えで表示を切り替える ---
+@app.callback(
+    Output('tabs-content', 'children'),
+    Input('tabs', 'value')
+)
+def render_tab_content(tab):
+    if tab == 'tab-1':
+        return page1_layout
+    elif tab == 'tab-2':
+        return page2_layout
+
+
+"""=== Tab 1 ==="""
 
 @app.callback(
     Output('map-graph', 'figure'),
@@ -316,12 +410,38 @@ def update_lap_times(_):
 
     return lap_text
 
-# 先に関数を定義
+"""=== Tab 2 ==="""
+
+@app.callback(
+    Output('steering-fit-graph', 'figure'),
+    Input('steering-fit-graph', 'id')
+)
+def update_graph(_):
+    fig_steering = go.Figure()
+    fig_steering.add_trace(go.Scatter(
+        x=df['sim_elapsed'], y=df['steering_tire_angle'],
+        mode='lines', name='Vehicle Steering Angle [rad]', line=dict(color='green')
+    ))
+    fig_steering.add_trace(go.Scatter(
+        x=df['sim_elapsed'], y=df['awsim_control_lateral_steering_tire_angle'],
+        mode='lines', name='AWSIM Command [rad]', line=dict(color='red', dash='dot')
+    ))
+    fig_steering.add_trace(go.Scatter(
+        x=df['sim_elapsed'], y=df['steering_cmd_fitted'],
+        mode='lines', name='Fitted Command (Shifted + Linear)', line=dict(color='blue')
+    ))
+    fig_steering.update_layout(
+        title='Steering Angle Fitting',
+        xaxis_title='Sim_elapsed [s]',
+        yaxis_title='Steering Angle [rad]',
+        legend=dict(x=0, y=1), height=500
+    )
+    return fig_steering
+
+
+# === ブラウザを自動で開く ===
 def open_browser():
     webbrowser.open_new(f"http://127.0.0.1:{port}")
-
-# if __name__ == '__main__':
-#     app.run(debug=True)
 
 if __name__ == "__main__":
     # confirm timestamp

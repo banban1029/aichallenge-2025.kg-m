@@ -8,6 +8,14 @@ else
     echo "dash is already installed."
 fi
 
+# scikit-learn モジュールが存在するか確認
+if ! python3 -c "import sklearn" 2>/dev/null; then
+    echo "scikit-learn not found. Installing scikit-learn==1.7.1..."
+    pip install scikit-learn==1.7.1
+else
+    echo "scikit-learn is already installed."
+fi
+
 # Create a temporary file to store process IDs
 PID_FILE=$(mktemp)
 echo "Process ID file: $PID_FILE"
