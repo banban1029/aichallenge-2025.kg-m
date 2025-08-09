@@ -140,27 +140,76 @@ class MPCController(Node):
         roll, pitch, yaw = tf_transformations.euler_from_quaternion(quaternion)
         #print(roll, pitch, yaw)
         self.car.temporal_state.psi = yaw 
-
-        # 車速が遅い場合、Q3とQN3の値を下げておく。
+        
+        current_wp_index = self.mpc.model.wp_id
+        new_section = 1
+        if 0 <= current_wp_index <= 100: # 2コーナーまで
+            new_section = 1
+        elif 50 <= current_wp_index <= 150: # 3コーナーまで
+            new_section = 2
+        elif 90 <= current_wp_index <= 200: # 6コーナー(高速S字)超えた次まで
+            new_section = 3
+        elif 104 <= current_wp_index <= 280: # 高速コーナー手前 
+            new_section = 4
+        elif current_wp_index >= 281:
+            new_section = 1
+        
         current_longitudinal_vel = msg.twist.twist.linear.x
         speed_threshold_ms = 28.0 / 3.6
+        # コーナーごとに重視するパラメータを変更
+        if new_section == 1: # 速度重視
+            new_Q1 = self.get_parameter('Q1').get_parameter_value().double_value
+            new_Q2 = self.get_parameter('Q2').get_parameter_value().double_value
+            new_Q3 = self.get_parameter('Q3').get_parameter_value().double_value
+            new_QN1 = self.get_parameter('QN1').get_parameter_value().double_value
+            new_QN2 = self.get_parameter('QN2').get_parameter_value().double_value
+            new_QN3 = self.get_parameter('QN3').get_parameter_value().double_value
+        elif new_section == 2:# 速度最重視・ステア動かさない
+            new_Q1 = 2.0
+            new_Q2 = 2.0
+            new_Q3 = self.get_parameter('Q3').get_parameter_value().double_value
+            new_QN1 = 2.0
+            new_QN2 = 2.0
+            new_QN3 = self.get_parameter('QN3').get_parameter_value().double_value
+        elif new_section == 3:# 速度重視
+            new_Q1 = self.get_parameter('Q1').get_parameter_value().double_value
+            new_Q2 = self.get_parameter('Q2').get_parameter_value().double_value
+            new_Q3 = self.get_parameter('Q3').get_parameter_value().double_value
+            new_QN1 = self.get_parameter('QN1').get_parameter_value().double_value
+            new_QN2 = self.get_parameter('QN2').get_parameter_value().double_value
+            new_QN3 = self.get_parameter('QN3').get_parameter_value().double_value
+        elif new_section == 4: # ライン取り重視
+            new_Q1 = 1.0
+            new_Q2 = self.get_parameter('Q2').get_parameter_value().double_value
+            new_Q3 = 1.0
+            new_QN1 = self.get_parameter('QN1').get_parameter_value().double_value
+            new_QN2 = self.get_parameter('QN2').get_parameter_value().double_value
+            new_QN3 = 1.5    
+        # 車速が遅い場合、Q3とQN3の値を下げておく。
         if current_longitudinal_vel <= speed_threshold_ms:
+            new_Q1 = self.get_parameter('Q1').get_parameter_value().double_value
+            new_Q2 = self.get_parameter('Q2').get_parameter_value().double_value
             new_Q3 = 2.1
+            new_QN1 = self.get_parameter('QN1').get_parameter_value().double_value
+            new_QN2 = self.get_parameter('QN2').get_parameter_value().double_value
             new_QN3 = 2.1
         else:
+            new_Q1 = self.get_parameter('Q1').get_parameter_value().double_value
+            new_Q2 = self.get_parameter('Q2').get_parameter_value().double_value
             new_Q3 = self.get_parameter('Q3').get_parameter_value().double_value
+            new_QN1 = self.get_parameter('QN1').get_parameter_value().double_value
+            new_QN2 = self.get_parameter('QN2').get_parameter_value().double_value
             new_QN3 = self.get_parameter('QN3').get_parameter_value().double_value
-        current_Q3 = self.mpc.Q.diagonal()[2]
-        if current_Q3 != new_Q3:
-            self.get_logger().info(
-                f"Speed: {current_longitudinal_vel*3.6:.1f} kph. Updating Q3->{new_Q3}, QN3->{new_QN3}"
-            )
-            q_diag = self.mpc.Q.diagonal()
-            qn_diag = self.mpc.QN.diagonal()
-            q_diag[2] = new_Q3
-            qn_diag[2] = new_QN3
-            self.mpc.Q = sparse.diags(q_diag)
-            self.mpc.QN = sparse.diags(qn_diag)
+        q_diag = self.mpc.Q.diagonal()
+        qn_diag = self.mpc.QN.diagonal()
+        q_diag[0] = new_Q1
+        qn_diag[0] = new_QN1
+        q_diag[1] = new_Q2
+        qn_diag[1] = new_QN2
+        q_diag[2] = new_Q3
+        qn_diag[2] = new_QN3
+        self.mpc.Q = sparse.diags(q_diag)
+        self.mpc.QN = sparse.diags(qn_diag)
 
         u = self.mpc.get_control()
         # 制御指令をPublish
