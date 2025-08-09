@@ -21,9 +21,6 @@ from mpc_controller.MPC import MPC
 class MPCController(Node):
     def __init__(self):
         super().__init__('mpc_controller')
-        self.start_time = self.get_clock().now()
-        self.initial_speed = 10.0  # 初期速度 [m/s]
-        self.initial_steering = 0.0  # 初期ステアリング角度 [rad]
         # ROS 2のパラメータ宣言
         self.declare_parameter('wheel_base', 2.14)
         self.declare_parameter('map_file_path', 'default_map.pgm')
@@ -98,7 +95,7 @@ class MPCController(Node):
         # Create smoothed reference path
         reference_path = ReferencePath(map, wp_x, wp_y, path_resolution,
                                        smoothing_distance=smoothing_distance, 
-                                       max_width=3.5, # Adjust based on your track
+                                       max_width=4.0, # Adjust based on your track
                                        circular=True) # The provided data is likely not circular
         wheel_base = self.get_parameter('wheel_base').get_parameter_value().double_value
         self.car = BicycleModel(length=wheel_base, width=0.1, reference_path=reference_path, Ts=0.05)
@@ -107,7 +104,7 @@ class MPCController(Node):
         R = sparse.diags([R1, R2])
         QN = sparse.diags([QN1, QN2, QN3])
         v_max = 10.0
-        delta_max = 1.0
+        delta_max = 0.5
         #ay_max = 4.0
         ay_max = 100000.0  # m/s^2  # より高い横Gを許容
         InputConstraints = {'umin': np.array([0.0, -np.tan(delta_max)/self.car.length]),
@@ -127,7 +124,6 @@ class MPCController(Node):
         if self.car is None or self.mpc is None:
             print("self.car is None or self.mpc is None")
             return
-
         # Odometry情報から車両の状態を更新
         self.car.temporal_state.x = msg.pose.pose.position.x
         self.car.temporal_state.y = msg.pose.pose.position.y
@@ -144,16 +140,28 @@ class MPCController(Node):
         roll, pitch, yaw = tf_transformations.euler_from_quaternion(quaternion)
         #print(roll, pitch, yaw)
         self.car.temporal_state.psi = yaw 
-        """
-        # 最初は同じ値を出し続ける
-        current_time = self.get_clock().now()
-        elapsed_time_seconds = (current_time - self.start_time).nanoseconds / 1e9
-        if elapsed_time_seconds < 30.0:
-            u = [self.initial_speed, self.initial_steering]
-            self.get_logger().info(f'Initial control phase ({elapsed_time_seconds:.2f}s): u={u}')
+
+        # 車速が遅い場合、Q3とQN3の値を下げておく。
+        current_longitudinal_vel = msg.twist.twist.linear.x
+        speed_threshold_ms = 28.0 / 3.6
+        if current_longitudinal_vel <= speed_threshold_ms:
+            new_Q3 = 2.1
+            new_QN3 = 2.1
         else:
-            u = self.mpc.get_control()
-        """
+            new_Q3 = self.get_parameter('Q3').get_parameter_value().double_value
+            new_QN3 = self.get_parameter('QN3').get_parameter_value().double_value
+        current_Q3 = self.mpc.Q.diagonal()[2]
+        if current_Q3 != new_Q3:
+            self.get_logger().info(
+                f"Speed: {current_longitudinal_vel*3.6:.1f} kph. Updating Q3->{new_Q3}, QN3->{new_QN3}"
+            )
+            q_diag = self.mpc.Q.diagonal()
+            qn_diag = self.mpc.QN.diagonal()
+            q_diag[2] = new_Q3
+            qn_diag[2] = new_QN3
+            self.mpc.Q = sparse.diags(q_diag)
+            self.mpc.QN = sparse.diags(qn_diag)
+
         u = self.mpc.get_control()
         # 制御指令をPublish
         cmd = AckermannControlCommand()
@@ -163,7 +171,7 @@ class MPCController(Node):
         cmd.lateral.stamp = cmd.stamp
         cmd.lateral.steering_tire_angle = u[1]
         # calc longitudinal speed and acceleration
-        current_longitudinal_vel = msg.twist.twist.linear.x
+        #current_longitudinal_vel = msg.twist.twist.linear.x
         MAX_ACCEL = 125.0
         MIN_ACCEL = -0.3
         if(current_longitudinal_vel >= 34.4/3.6):
@@ -172,7 +180,7 @@ class MPCController(Node):
             cmd.longitudinal.acceleration = max(MIN_ACCEL, min(acceleration_tmp, MAX_ACCEL))
         else:
             speed_proportional_gain_ = 10.0
-            MIN_ACCEL = 20.0
+            MIN_ACCEL = 22.0
             acceleration_tmp = speed_proportional_gain_ * (u[0] - current_longitudinal_vel)
             cmd.longitudinal.acceleration = max(MIN_ACCEL, min(acceleration_tmp, MAX_ACCEL))                    
         self.pub_cmd_.publish(cmd)

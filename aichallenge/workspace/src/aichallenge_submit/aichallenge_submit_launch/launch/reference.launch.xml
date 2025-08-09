@@ -126,12 +126,12 @@
     <param name="N" value="20" />
     <param name="Q1" value="0.2" />
     <param name="Q2" value="0.42" />
-    <param name="Q3" value="2.0" />
+    <param name="Q3" value="2.7387278283303345" />
     <param name="R1" value="0.0" />
     <param name="R2" value="2.2" />
-    <param name="QN1" value="0.9" />
-    <param name="QN2" value="0.95" />
-    <param name="QN3" value="2.6" />
+    <param name="QN1" value="0.9276179040472694" />
+    <param name="QN2" value="0.9285449516110557" />
+    <param name="QN3" value="2.7596449946323394" />
   </node>
     
   <group>
