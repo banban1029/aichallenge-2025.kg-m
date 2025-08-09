@@ -21,7 +21,9 @@ from mpc_controller.MPC import MPC
 class MPCController(Node):
     def __init__(self):
         super().__init__('mpc_controller')
-
+        self.start_time = self.get_clock().now()
+        self.initial_speed = 10.0  # 初期速度 [m/s]
+        self.initial_steering = 0.0  # 初期ステアリング角度 [rad]
         # ROS 2のパラメータ宣言
         self.declare_parameter('wheel_base', 2.14)
         self.declare_parameter('map_file_path', 'default_map.pgm')
@@ -96,7 +98,7 @@ class MPCController(Node):
         # Create smoothed reference path
         reference_path = ReferencePath(map, wp_x, wp_y, path_resolution,
                                        smoothing_distance=smoothing_distance, 
-                                       max_width=4.0, # Adjust based on your track
+                                       max_width=3.5, # Adjust based on your track
                                        circular=True) # The provided data is likely not circular
         wheel_base = self.get_parameter('wheel_base').get_parameter_value().double_value
         self.car = BicycleModel(length=wheel_base, width=0.1, reference_path=reference_path, Ts=0.05)
@@ -142,10 +144,17 @@ class MPCController(Node):
         roll, pitch, yaw = tf_transformations.euler_from_quaternion(quaternion)
         #print(roll, pitch, yaw)
         self.car.temporal_state.psi = yaw 
-        
-        # MPCで制御量を取得
+        """
+        # 最初は同じ値を出し続ける
+        current_time = self.get_clock().now()
+        elapsed_time_seconds = (current_time - self.start_time).nanoseconds / 1e9
+        if elapsed_time_seconds < 30.0:
+            u = [self.initial_speed, self.initial_steering]
+            self.get_logger().info(f'Initial control phase ({elapsed_time_seconds:.2f}s): u={u}')
+        else:
+            u = self.mpc.get_control()
+        """
         u = self.mpc.get_control()
-
         # 制御指令をPublish
         cmd = AckermannControlCommand()
         cmd.stamp = self.get_clock().now().to_msg()
@@ -155,7 +164,7 @@ class MPCController(Node):
         cmd.lateral.steering_tire_angle = u[1]
         # calc longitudinal speed and acceleration
         current_longitudinal_vel = msg.twist.twist.linear.x
-        MAX_ACCEL = 120.0
+        MAX_ACCEL = 125.0
         MIN_ACCEL = -0.3
         if(current_longitudinal_vel >= 34.4/3.6):
             speed_proportional_gain_ = 1.8
