@@ -165,11 +165,11 @@ class MPCController(Node):
             new_QN2 = self.get_parameter('QN2').get_parameter_value().double_value
             new_QN3 = self.get_parameter('QN3').get_parameter_value().double_value
         elif new_section == 2:# 速度最重視・ステア動かさない
-            new_Q1 = 2.0
-            new_Q2 = 2.0
+            new_Q1 = 0.4
+            new_Q2 = 0.4
             new_Q3 = self.get_parameter('Q3').get_parameter_value().double_value
-            new_QN1 = 2.0
-            new_QN2 = 2.0
+            new_QN1 = 0.9
+            new_QN2 = 0.9
             new_QN3 = self.get_parameter('QN3').get_parameter_value().double_value
         elif new_section == 3:# 速度重視
             new_Q1 = self.get_parameter('Q1').get_parameter_value().double_value
@@ -177,11 +177,11 @@ class MPCController(Node):
             new_Q3 = self.get_parameter('Q3').get_parameter_value().double_value
             new_QN1 = self.get_parameter('QN1').get_parameter_value().double_value
             new_QN2 = self.get_parameter('QN2').get_parameter_value().double_value
-            new_QN3 = self.get_parameter('QN3').get_parameter_value().double_value
+            new_QN3 = 2.0 # ショートカット防止
         elif new_section == 4: # ライン取り重視
-            new_Q1 = 1.0
+            new_Q1 = 0.25
             new_Q2 = self.get_parameter('Q2').get_parameter_value().double_value
-            new_Q3 = 1.0
+            new_Q3 = self.get_parameter('Q3').get_parameter_value().double_value
             new_QN1 = self.get_parameter('QN1').get_parameter_value().double_value
             new_QN2 = self.get_parameter('QN2').get_parameter_value().double_value
             new_QN3 = 1.5    
@@ -193,13 +193,6 @@ class MPCController(Node):
             new_QN1 = self.get_parameter('QN1').get_parameter_value().double_value
             new_QN2 = self.get_parameter('QN2').get_parameter_value().double_value
             new_QN3 = 2.1
-        else:
-            new_Q1 = self.get_parameter('Q1').get_parameter_value().double_value
-            new_Q2 = self.get_parameter('Q2').get_parameter_value().double_value
-            new_Q3 = self.get_parameter('Q3').get_parameter_value().double_value
-            new_QN1 = self.get_parameter('QN1').get_parameter_value().double_value
-            new_QN2 = self.get_parameter('QN2').get_parameter_value().double_value
-            new_QN3 = self.get_parameter('QN3').get_parameter_value().double_value
         q_diag = self.mpc.Q.diagonal()
         qn_diag = self.mpc.QN.diagonal()
         q_diag[0] = new_Q1
