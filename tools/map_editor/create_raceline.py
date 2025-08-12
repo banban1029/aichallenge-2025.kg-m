@@ -21,8 +21,6 @@ def main():
     
     # 入力ファイルパス
     gnss_file = 'gnss_best_lap_edited_3.csv'
-    imu_file = 'imu_best_lap.csv'
-    velocity_file = 'velocity_best_lap.csv'
     
     # 出力ファイルパス
     output_file = 'raceline_final_output.csv'
@@ -33,20 +31,12 @@ def main():
     gnss_lon_col = 'longitude'
     gnss_alt_col = 'altitude'
     
-    imu_time_col = 'timestamp'
-    imu_quat_x_col = 'orientation_x'
-    imu_quat_y_col = 'orientation_y'
-    imu_quat_z_col = 'orientation_z'
-    imu_quat_w_col = 'orientation_w'
-    
     vel_time_col = 'timestamp'
     vel_col = 'velocity_mps'
     
     print("🛠️  データを読み込んでいます...")
     try:
         df_gnss = pd.read_csv(gnss_file)
-        df_imu = pd.read_csv(imu_file)
-        df_vel = pd.read_csv(velocity_file)
     except FileNotFoundError as e:
         print(f"❌ エラー: ファイルが見つかりません。 {e}")
         return
@@ -58,42 +48,22 @@ def main():
     print("⏳ センサーデータの時間同期を行っています...")
     # GNSSのタイムスタンプを基準とする
     master_time = df_gnss[gnss_time_col]
-    
-    # IMUとVelocityのタイムスタンプ
-    imu_time = df_imu[imu_time_col]
-    vel_time = df_vel[vel_time_col]
-    
-    # GNSSのタイムスタンプにIMUのクォータニオンと速度を線形補間
-    interp_quat_x = np.interp(master_time, imu_time, df_imu[imu_quat_x_col])
-    interp_quat_y = np.interp(master_time, imu_time, df_imu[imu_quat_y_col])
-    interp_quat_z = np.interp(master_time, imu_time, df_imu[imu_quat_z_col])
-    interp_quat_w = np.interp(master_time, imu_time, df_imu[imu_quat_w_col])
-    interp_speed = np.interp(master_time, vel_time, df_vel[vel_col])
-
-    # 補間後のクォータニオンを正規化 (大きさを1に保つ)
-    norm = np.sqrt(interp_quat_x**2 + interp_quat_y**2 + interp_quat_z**2 + interp_quat_w**2)
-    interp_quat_x /= norm
-    interp_quat_y /= norm
-    interp_quat_z /= norm
-    interp_quat_w /= norm
-
     # --- 4. 座標変換 (固定原点からのローカル座標) ---
     print("🌐 固定原点からの座標 (X:東, Y:北) を計算しています...")
     # 原点中心のローカル座標系を定義 (横メルカトル図法)
     x_coords, y_coords = latlon_to_xy(ORIGIN_LAT, ORIGIN_LON, df_gnss[gnss_lat_col].values, df_gnss[gnss_lon_col].values)
-    z_coords = df_gnss[gnss_alt_col].values
 
     # --- 5. 最終的なDataFrameの作成とファイル出力 ---
     print("📄 指定されたフォーマットで最終ファイルを作成しています...")
     final_df = pd.DataFrame({
         'x': x_coords,
         'y': y_coords,
-        'z': z_coords,
-        'x_quat': interp_quat_x,
-        'y_quat': interp_quat_y,
-        'z_quat': interp_quat_z,
-        'w_quat': interp_quat_w,
-        'speed': interp_speed
+        'z': 0.0,
+        'x_quat': 0.0,
+        'y_quat': 0.0,
+        'z_quat': 0.0,
+        'w_quat': 0.0,
+        'speed': 10.0
     })
 
     # 指定された列順序で出力
