@@ -121,14 +121,23 @@ class MapEditorApp:
             messagebox.showerror("エラー", f"CSVファイルの読み込みに失敗しました:\n{e}")
 
     def update_plot_data(self):
-        """プロットの全要素をデータに基づいて再描画する"""
+        """ プロットの全要素をデータに基づいて再描画する"""
+        # 1. プロットエリアをクリアして再設定
         self.setup_plot()
+        
+        # 2. OSM地図データがあれば再描画
         if self.map_points and self.map_points.get('x'):
             self.ax.scatter(self.map_points['x'], self.map_points['y'], s=1, color='gray', label='Map Points')
+
+        # 3. CSVデータがあれば描画
         if self.data is not None:
             colors = np.where(self.processed_mask, 'blue', 'red')
+            # 連続性を表す灰色の線
             self.line, = self.ax.plot(self.data[:, self.X_IDX], self.data[:, self.Y_IDX], '-', color='gray', zorder=1)
+            # 編集可能で色が変わる点
             self.scatter = self.ax.scatter(self.data[:, self.X_IDX], self.data[:, self.Y_IDX], c=colors, label='GNSS Path', picker=5, zorder=2)
+        
+        # 4. 凡例を表示してキャンバスを更新
         self.ax.legend()
         self.canvas.draw()
 
@@ -140,7 +149,7 @@ class MapEditorApp:
         if not filepath: return
         try:
             header_str = ','.join(self.csv_header)
-            np.savetxt(filepath, self.data, delimiter=',', header=header_str, comments='', fmt='%.8f')
+            np.savetxt(filepath, self.data, delimiter=',', header=header_str, comments='')
             messagebox.showinfo("成功", f"編集したデータを {filepath} に保存しました。")
         except Exception as e:
             messagebox.showerror("エラー", f"ファイルの保存に失敗しました:\n{e}")
@@ -160,8 +169,8 @@ class MapEditorApp:
     def on_release(self, event):
         if self.selected_index is None: return
         edited_index = self.selected_index
-        start_index = max(0, edited_index - 2)
-        end_index = min(self.data.shape[0], edited_index + 3)
+        start_index = max(0, edited_index - 3)
+        end_index = min(self.data.shape[0], edited_index + 4)
         self.processed_mask[start_index:end_index] = True
         colors = np.where(self.processed_mask, 'blue', 'red')
         self.scatter.set_facecolors(colors)
@@ -215,7 +224,6 @@ class MapEditorApp:
 
             new_splined_segment = self._calculate_path_properties(x_uniform, y_uniform)
             
-            # --- ★★★ 修正箇所 ★★★ ---
             # 元データから編集前後のセグメントを取得
             pre_segment = self.data[:start_index]
             post_segment = self.data[end_index:]
@@ -239,7 +247,6 @@ class MapEditorApp:
             
             # 全てのパーツを結合
             self.data = np.vstack([p for p in processed_parts if p.shape[0] > 0])
-            # --- ★★★ 修正ここまで ★★★ ---
             
             self.csv_header = ['x', 'y', 'z', 'x_quat', 'y_quat', 'z_quat', 'w_quat', 'speed']
             self.processed_mask = np.full(self.data.shape[0], False, dtype=bool)
