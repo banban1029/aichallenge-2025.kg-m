@@ -215,69 +215,75 @@ class MapEditorApp:
         return np.vstack([x, y, z, x_quat, y_quat, z_quat, w_quat, speed]).T
 
     def create_partial_bspline(self):
-        """編集された部分（青い点）のみB-Spline曲線化を実行する"""
-        if self.data is None or not self.processed_mask.any():
+        """編集された部分（青い点）全体を一つのB-Spline曲線に置き換える"""
+        if not self.processed_mask.any():
             messagebox.showwarning("警告", "編集された点がありません。点をドラッグして青色に変えてください。")
             return
         
         try:
-            # 処理対象のセグメント（最初の青い点の連続ブロック）を見つける
-            true_indices = np.where(self.processed_mask)[0]
-            start_index = true_indices[0]
-            end_of_block = np.where(np.diff(true_indices) > 1)[0]
-            if end_of_block.size > 0:
-                end_index = true_indices[end_of_block[0]] + 1
-            else:
-                end_index = true_indices[-1] + 1
+            # --- 処理対象となるコントロールポイントと、置換範囲を特定 ---
+            control_indices = np.where(self.processed_mask)[0]
             
-            target_segment = self.data[start_index:end_index]
-
-            if len(target_segment) < 4:
-                messagebox.showwarning("警告", "B-Splineを生成するには、連続した4点以上が必要です。")
-                self.processed_mask[start_index:end_index] = False # マスクをリセット
+            if len(control_indices) < 4:
+                messagebox.showwarning("警告", "B-Splineを生成するには、連続していなくても合計で4点以上の編集が必要です。")
+                self.processed_mask[control_indices] = False # マスクを部分的にリセット
                 self.update_plot_data()
                 return
 
-            # --- B-Spline処理を対象セグメントに適用 ---
-            x = target_segment[:, self.X_IDX]
-            y = target_segment[:, self.Y_IDX]
+            # 置換するデータ範囲は、最初の青い点から最後の青い点まで
+            start_replace_idx = control_indices[0]
+            end_replace_idx = control_indices[-1] + 1
+
+            # コントロールポイントのX, Y座標を取得
+            control_points_x = self.data[control_indices, self.X_IDX]
+            control_points_y = self.data[control_indices, self.Y_IDX]
+
+            # --- B-Spline曲線生成（コントロールポイントのみ使用） ---
+            tck, u = si.splprep([control_points_x, control_points_y], s=4.0, per=False, k=3)
             
-            tck, u = si.splprep([x, y], s=0.0, per=False, k=3)
+            # 始点と終点の間の距離に応じて、適切な数の点を生成
+            total_dist = np.hypot(
+                control_points_x[-1] - control_points_x[0],
+                control_points_y[-1] - control_points_y[0]
+            )
+            num_points_dense = max(int(total_dist * 2), len(control_indices) * 10) # 距離や点数に応じて密度を調整
             
-            num_points_dense = int(len(x) * 10)
             u_dense = np.linspace(0, 1, num_points_dense)
             x_dense, y_dense = si.splev(u_dense, tck)
+            
+            # 1m間隔で点を再サンプリング
             ds = np.hypot(np.diff(x_dense), np.diff(y_dense))
             s_cumulative = np.concatenate(([0], np.cumsum(ds)))
-            
-            s_uniform = np.arange(0, s_cumulative[-1], 1.0) 
+            s_uniform = np.arange(0, s_cumulative[-1], 1.0)
+            if len(s_uniform) < 2: # 点が少なすぎる場合のフォールバック
+                s_uniform = np.linspace(0, s_cumulative[-1], 2)
+                
             x_uniform = np.interp(s_uniform, s_cumulative, x_dense)
             y_uniform = np.interp(s_uniform, s_cumulative, y_dense)
 
-            new_splined_segment = self._calculate_path_properties(x_uniform, y_uniform)
-
-            # --- 元のデータに新しいセグメントを結合 ---
-            pre_segment = self.data[:start_index]
-            post_segment = self.data[end_index:]
-
+            # --- 新しいデータセグメントを作成 ---
+            # この時点ではX, Yのみを持つ一時的な配列を作成
+            new_segment_xy = np.vstack([x_uniform, y_uniform]).T
+            
+            # --- 元のデータのX,Y列を新しいセグメントで置換 ---
+            pre_segment_xy = self.data[:start_replace_idx, :2]
+            post_segment_xy = self.data[end_replace_idx:, :2]
+            
+            full_path_xy = np.vstack([pre_segment_xy, new_segment_xy, post_segment_xy])
+            
+            # --- パス全体のプロパティ（z, クォータニオン等）を再計算 ---
+            # これにより、曲線の継ぎ目での向きの不連続性を解消する
+            self.data = self._calculate_path_properties(full_path_xy[:, 0], full_path_xy[:, 1])
             self.csv_header = ['x', 'y', 'z', 'x_quat', 'y_quat', 'z_quat', 'w_quat', 'speed']
             
-            if pre_segment.shape[0] > 0 and pre_segment.shape[1] < 8:
-                pre_segment = self._calculate_path_properties(pre_segment[:, self.X_IDX], pre_segment[:, self.Y_IDX])
-            if post_segment.shape[0] > 0 and post_segment.shape[1] < 8:
-                post_segment = self._calculate_path_properties(post_segment[:, self.X_IDX], post_segment[:, self.Y_IDX])
-
-            self.data = np.vstack([pre_segment, new_splined_segment, post_segment])
-            
+            # --- 描画を更新 ---
             self.processed_mask = np.full(self.data.shape[0], False, dtype=bool)
             self.update_plot_data()
             
-            messagebox.showinfo("成功", f"部分B-Spline曲線を生成し、データを更新しました。総点数: {self.data.shape[0]}点")
+            messagebox.showinfo("成功", f"B-Spline曲線を生成し、データを更新しました。総点数: {self.data.shape[0]}点")
 
         except Exception as e:
             messagebox.showerror("エラー", f"B-Spline曲線化に失敗しました:\n{e}")
-
-
 if __name__ == "__main__":
     root = tk.Tk()
     app = MapEditorApp(root)
