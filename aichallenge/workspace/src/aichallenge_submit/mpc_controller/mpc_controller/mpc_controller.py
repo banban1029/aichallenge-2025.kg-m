@@ -138,53 +138,19 @@ class MPCController(Node):
         ]
         # クォータニオンからオイラー角（ロール、ピッチ、ヨー）に変換
         roll, pitch, yaw = tf_transformations.euler_from_quaternion(quaternion)
-        #print(roll, pitch, yaw)
         self.car.temporal_state.psi = yaw 
         
-        current_wp_index = self.mpc.model.wp_id
-        new_section = 1
-        if 0 <= current_wp_index <= 100: # 2コーナーまで
-            new_section = 1
-        elif 50 <= current_wp_index <= 150: # 3コーナーまで
-            new_section = 2
-        elif 90 <= current_wp_index <= 200: # 6コーナー(高速S字)超えた次まで
-            new_section = 3
-        elif 104 <= current_wp_index <= 280: # 高速コーナー手前 
-            new_section = 4
-        elif current_wp_index >= 281:
-            new_section = 1
-        
+        #current_wp_index = self.mpc.model.wp_id
         current_longitudinal_vel = msg.twist.twist.linear.x
         speed_threshold_ms = 28.0 / 3.6
-        # コーナーごとに重視するパラメータを変更
-        if new_section == 1: # 速度重視
-            new_Q1 = self.get_parameter('Q1').get_parameter_value().double_value
-            new_Q2 = self.get_parameter('Q2').get_parameter_value().double_value
-            new_Q3 = self.get_parameter('Q3').get_parameter_value().double_value
-            new_QN1 = self.get_parameter('QN1').get_parameter_value().double_value
-            new_QN2 = self.get_parameter('QN2').get_parameter_value().double_value
-            new_QN3 = self.get_parameter('QN3').get_parameter_value().double_value
-        elif new_section == 2:# 速度最重視・ステア動かさない
-            new_Q1 = 0.4
-            new_Q2 = 0.4
-            new_Q3 = self.get_parameter('Q3').get_parameter_value().double_value
-            new_QN1 = 0.9
-            new_QN2 = 0.9
-            new_QN3 = self.get_parameter('QN3').get_parameter_value().double_value
-        elif new_section == 3:# 速度重視
-            new_Q1 = self.get_parameter('Q1').get_parameter_value().double_value
-            new_Q2 = self.get_parameter('Q2').get_parameter_value().double_value
-            new_Q3 = self.get_parameter('Q3').get_parameter_value().double_value
-            new_QN1 = self.get_parameter('QN1').get_parameter_value().double_value
-            new_QN2 = self.get_parameter('QN2').get_parameter_value().double_value
-            new_QN3 = 2.0 # ショートカット防止
-        elif new_section == 4: # ライン取り重視
-            new_Q1 = 0.25
-            new_Q2 = self.get_parameter('Q2').get_parameter_value().double_value
-            new_Q3 = self.get_parameter('Q3').get_parameter_value().double_value
-            new_QN1 = self.get_parameter('QN1').get_parameter_value().double_value
-            new_QN2 = self.get_parameter('QN2').get_parameter_value().double_value
-            new_QN3 = 1.5    
+        
+        # 車速に応じてパラメータを変更するため更新。
+        new_Q1 = self.get_parameter('Q1').get_parameter_value().double_value
+        new_Q2 = self.get_parameter('Q2').get_parameter_value().double_value
+        new_Q3 = self.get_parameter('Q3').get_parameter_value().double_value
+        new_QN1 = self.get_parameter('QN1').get_parameter_value().double_value
+        new_QN2 = self.get_parameter('QN2').get_parameter_value().double_value
+        new_QN3 = self.get_parameter('QN3').get_parameter_value().double_value
         # 車速が遅い場合、Q3とQN3の値を下げておく。
         if current_longitudinal_vel <= speed_threshold_ms:
             new_Q1 = self.get_parameter('Q1').get_parameter_value().double_value
@@ -213,8 +179,7 @@ class MPCController(Node):
         cmd.lateral.stamp = cmd.stamp
         cmd.lateral.steering_tire_angle = u[1]
         # calc longitudinal speed and acceleration
-        #current_longitudinal_vel = msg.twist.twist.linear.x
-        MAX_ACCEL = 125.0
+        MAX_ACCEL = 120.0
         MIN_ACCEL = -0.3
         if(current_longitudinal_vel >= 34.4/3.6):
             speed_proportional_gain_ = 1.8
