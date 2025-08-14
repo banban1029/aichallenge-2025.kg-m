@@ -31,7 +31,6 @@ class MapEditorApp:
         # --- NumPy array column indices ---
         self.X_IDX = 0
         self.Y_IDX = 1
-        self.SPEED_IDX = 7 # 速度の列インデックス
 
         # --- GUI Frames and Widgets ---
         control_frame = tk.Frame(root)
@@ -69,6 +68,7 @@ class MapEditorApp:
         self.ax.grid(True)
         self.line = None
         self.scatter = None
+        # self.canvas.draw() # ここでは描画しない。呼び出し元で描画する。
 
     def latlon_to_xy(self, target_lat, target_lon):
         crs_latlon = pyproj.CRS("EPSG:4326")
@@ -96,6 +96,8 @@ class MapEditorApp:
                     x, y = self.latlon_to_xy(lat, lon)
                     self.map_points['x'].append(x)
                     self.map_points['y'].append(y)
+            
+            # 描画を一元化された関数に任せる
             self.update_plot_data()
             messagebox.showinfo("成功", f"{len(self.map_points['x'])}点の地図データを読み込みました。")
         except Exception as e:
@@ -111,8 +113,10 @@ class MapEditorApp:
             initial_rows = self.data.shape[0]
             self.data = self.data[~np.isnan(self.data).any(axis=1)]
             dropped_rows = initial_rows - self.data.shape[0]
+
             self.processed_mask = np.full(self.data.shape[0], False, dtype=bool)
             self.update_plot_data()
+
             info_message = f"{self.data.shape[0]}点のGNSSデータを読み込みました。"
             if dropped_rows > 0:
                 info_message += f"\n({dropped_rows}行の無効なデータは削除されました)"
@@ -121,7 +125,7 @@ class MapEditorApp:
             messagebox.showerror("エラー", f"CSVファイルの読み込みに失敗しました:\n{e}")
 
     def update_plot_data(self):
-        """ プロットの全要素をデータに基づいて再描画する"""
+        """プロットの全要素をデータに基づいて再描画する"""
         # 1. プロットエリアをクリアして再設定
         self.setup_plot()
         
@@ -142,14 +146,17 @@ class MapEditorApp:
         self.canvas.draw()
 
     def save_csv(self):
+        """NumPy配列からCSVを保存する"""
         if self.data is None:
-            messagebox.showwarning("警告", "保存するデータがありません。")
+            messagebox.showwarning("警告", "保存するGNSSデータがありません。")
             return
+        
         filepath = filedialog.asksaveasfilename(title="CSVファイルを保存", defaultextension=".csv", initialfile="gnss_edited.csv", filetypes=[("CSV files", "*.csv")])
         if not filepath: return
+
         try:
             header_str = ','.join(self.csv_header)
-            np.savetxt(filepath, self.data, delimiter=',', header=header_str, comments='')
+            np.savetxt(filepath, self.data, delimiter=',', header=header_str, comments='', fmt='%.8f')
             messagebox.showinfo("成功", f"編集したデータを {filepath} に保存しました。")
         except Exception as e:
             messagebox.showerror("エラー", f"ファイルの保存に失敗しました:\n{e}")
@@ -159,104 +166,124 @@ class MapEditorApp:
         self.selected_index = event.ind[0]
 
     def on_motion(self, event):
-        if self.selected_index is None or event.inaxes != self.ax: return
+        """マウスドラッグでNumPy配列の値を更新"""
+        if self.selected_index is None or event.inaxes != self.ax: return        
         self.data[self.selected_index, self.X_IDX] = event.xdata
         self.data[self.selected_index, self.Y_IDX] = event.ydata
+        
+        # 線と点の両方のデータを更新
         self.line.set_data(self.data[:, self.X_IDX], self.data[:, self.Y_IDX])
-        self.scatter.set_offsets(self.data[:, 0:2])
+        self.scatter.set_offsets(self.data[:, 0:2]) # ScatterはNx2配列で位置を更新
+        
         self.canvas.draw()
 
     def on_release(self, event):
-        if self.selected_index is None: return
+        """マウスボタンを離したときに、編集した点とその前後を青色に変える"""
+        if self.selected_index is None:
+            return
+        
         edited_index = self.selected_index
         start_index = max(0, edited_index - 3)
         end_index = min(self.data.shape[0], edited_index + 4)
+        
         self.processed_mask[start_index:end_index] = True
+        
+        # scatterプロットの色を更新
         colors = np.where(self.processed_mask, 'blue', 'red')
         self.scatter.set_facecolors(colors)
         self.canvas.draw()
+        
         self.selected_index = None
 
     def _calculate_path_properties(self, x, y):
         """x, y座標からz, クォータニオン, 速度を計算するヘルパー関数"""
         z = np.zeros_like(x)
-        speed = np.full_like(x, 35 / 3.6)
+        speed = np.full_like(x, 35 / 3.6) # 35km/hをm/sに変換
+
         if len(x) > 1:
             dx_grad = np.gradient(x)
             dy_grad = np.gradient(y)
             theta = np.arctan2(dy_grad, dx_grad)
         else:
             theta = np.zeros_like(x)
-        x_quat, y_quat = np.zeros_like(x), np.zeros_like(x)
-        z_quat, w_quat = np.sin(theta / 2), np.cos(theta / 2)
+
+        x_quat = np.zeros_like(x)
+        y_quat = np.zeros_like(x)
+        z_quat = np.sin(theta / 2)
+        w_quat = np.cos(theta / 2)
+        
         return np.vstack([x, y, z, x_quat, y_quat, z_quat, w_quat, speed]).T
 
     def create_partial_bspline(self):
-        """編集された部分（青い点）のみB-Spline曲線化を実行する"""
-        if self.data is None or not self.processed_mask.any():
+        """編集された部分（青い点）全体を一つのB-Spline曲線に置き換える"""
+        if not self.processed_mask.any():
             messagebox.showwarning("警告", "編集された点がありません。点をドラッグして青色に変えてください。")
             return
         
         try:
-            true_indices = np.where(self.processed_mask)[0]
-            start_index, end_index = true_indices[0], true_indices[-1] + 1
-            discontinuity = np.where(np.diff(true_indices) > 1)[0]
-            if discontinuity.size > 0:
-                end_index = true_indices[discontinuity[0]] + 1
+            # --- 処理対象となるコントロールポイントと、置換範囲を特定 ---
+            control_indices = np.where(self.processed_mask)[0]
             
-            target_segment = self.data[start_index:end_index]
-            if len(target_segment) < 4:
-                messagebox.showwarning("警告", "B-Splineには4点以上必要です。")
-                self.processed_mask[start_index:end_index] = False
+            if len(control_indices) < 4:
+                messagebox.showwarning("警告", "B-Splineを生成するには、連続していなくても合計で4点以上の編集が必要です。")
+                self.processed_mask[control_indices] = False # マスクを部分的にリセット
                 self.update_plot_data()
                 return
 
-            x, y = target_segment[:, self.X_IDX], target_segment[:, self.Y_IDX]
-            tck, _ = si.splprep([x, y], s=0.0, per=False, k=3)
-            num_points_dense = int(len(x) * 10)
+            # 置換するデータ範囲は、最初の青い点から最後の青い点まで
+            start_replace_idx = control_indices[0]
+            end_replace_idx = control_indices[-1] + 1
+
+            # コントロールポイントのX, Y座標を取得
+            control_points_x = self.data[control_indices, self.X_IDX]
+            control_points_y = self.data[control_indices, self.Y_IDX]
+
+            # --- B-Spline曲線生成（コントロールポイントのみ使用） ---
+            tck, u = si.splprep([control_points_x, control_points_y], s=4.0, per=False, k=3)
+            
+            # 始点と終点の間の距離に応じて、適切な数の点を生成
+            total_dist = np.hypot(
+                control_points_x[-1] - control_points_x[0],
+                control_points_y[-1] - control_points_y[0]
+            )
+            num_points_dense = max(int(total_dist * 2), len(control_indices) * 10) # 距離や点数に応じて密度を調整
+            
             u_dense = np.linspace(0, 1, num_points_dense)
             x_dense, y_dense = si.splev(u_dense, tck)
+            
+            # 1m間隔で点を再サンプリング
             ds = np.hypot(np.diff(x_dense), np.diff(y_dense))
             s_cumulative = np.concatenate(([0], np.cumsum(ds)))
             s_uniform = np.arange(0, s_cumulative[-1], 1.0)
+            if len(s_uniform) < 2: # 点が少なすぎる場合のフォールバック
+                s_uniform = np.linspace(0, s_cumulative[-1], 2)
+                
             x_uniform = np.interp(s_uniform, s_cumulative, x_dense)
             y_uniform = np.interp(s_uniform, s_cumulative, y_dense)
 
-            new_splined_segment = self._calculate_path_properties(x_uniform, y_uniform)
+            # --- 新しいデータセグメントを作成 ---
+            # この時点ではX, Yのみを持つ一時的な配列を作成
+            new_segment_xy = np.vstack([x_uniform, y_uniform]).T
             
-            # 元データから編集前後のセグメントを取得
-            pre_segment = self.data[:start_index]
-            post_segment = self.data[end_index:]
-
-            processed_parts = []
+            # --- 元のデータのX,Y列を新しいセグメントで置換 ---
+            pre_segment_xy = self.data[:start_replace_idx, :2]
+            post_segment_xy = self.data[end_replace_idx:, :2]
             
-            # 各セグメントを処理し、リストに追加
-            for segment in [pre_segment, post_segment]:
-                if segment.shape[0] > 0:
-                    # 元のデータが8列以上あれば、クォータニオンを維持し速度のみ更新
-                    if segment.shape[1] >= 8:
-                        processed_segment = segment.copy()
-                        processed_segment[:, self.SPEED_IDX] = 35 / 3.6
-                    # 列が足りなければ全プロパティを再計算
-                    else:
-                        processed_segment = self._calculate_path_properties(segment[:, self.X_IDX], segment[:, self.Y_IDX])
-                    processed_parts.append(processed_segment)
-
-            # 処理したセグメントを正しい順序で再構成
-            processed_parts.insert(1, new_splined_segment)
+            full_path_xy = np.vstack([pre_segment_xy, new_segment_xy, post_segment_xy])
             
-            # 全てのパーツを結合
-            self.data = np.vstack([p for p in processed_parts if p.shape[0] > 0])
-            
+            # --- パス全体のプロパティ（z, クォータニオン等）を再計算 ---
+            # これにより、曲線の継ぎ目での向きの不連続性を解消する
+            self.data = self._calculate_path_properties(full_path_xy[:, 0], full_path_xy[:, 1])
             self.csv_header = ['x', 'y', 'z', 'x_quat', 'y_quat', 'z_quat', 'w_quat', 'speed']
+            
+            # --- 描画を更新 ---
             self.processed_mask = np.full(self.data.shape[0], False, dtype=bool)
             self.update_plot_data()
             
-            messagebox.showinfo("成功", f"部分B-Spline曲線を生成し、データを更新しました。総点数: {self.data.shape[0]}点")
+            messagebox.showinfo("成功", f"B-Spline曲線を生成し、データを更新しました。総点数: {self.data.shape[0]}点")
 
         except Exception as e:
             messagebox.showerror("エラー", f"B-Spline曲線化に失敗しました:\n{e}")
-
 if __name__ == "__main__":
     root = tk.Tk()
     app = MapEditorApp(root)
