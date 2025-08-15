@@ -24,6 +24,7 @@ setup(
     entry_points={
         'console_scripts': [
             'mpc_controller_node = mpc_controller.mpc_controller:main',
+            'mux_switcher.py = mpc_controller.mux_switcher:main',
         ],
     },
 )

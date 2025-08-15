@@ -110,7 +110,39 @@
 
   </group>
 
-  
+  <!-- Planning -->
+  <group>
+    <push-ros-namespace namespace="planning"/>
+
+    <!-- scenario_planning -->
+    <group>
+      <push-ros-namespace namespace="scenario_planning"/>
+
+      <!-- Customizable -->
+      <node pkg="simple_trajectory_generator" exec="simple_trajectory_generator_node" name="simple_trajectory_generator" output="screen">
+            <param name="csv_path" value="$(find-pkg-share simple_trajectory_generator)/data/raceline_awsim_30km_from_garage.csv"/>
+            <param name="z" value="6.5"/>
+      </node>
+      
+    </group>
+  </group>
+
+  <!-- Pure Pursuit -->
+  <let name="steering_tire_angle_gain_var" value="1.00" if="$(var simulation)"/>
+  <let name="steering_tire_angle_gain_var" value="1.639" unless="$(var simulation)"/>
+
+  <node pkg="simple_pure_pursuit" exec="simple_pure_pursuit" name="simple_pure_pursuit_node" output="screen">
+    <param name="use_external_target_vel" value="false"/>
+    <param name="external_target_vel" value="10.0"/>
+    <param name="lookahead_gain" value="0.5"/>
+    <param name="lookahead_min_distance" value="3.5"/>
+    <param name="speed_proportional_gain" value="1.0"/>
+    <param name="steering_tire_angle_gain" value="$(var steering_tire_angle_gain_var)"/>
+
+    <remap from="input/kinematics" to="/localization/kinematic_state"/>
+    <remap from="input/trajectory" to="/planning/scenario_planning/trajectory"/>
+    <remap from="output/control_cmd" to="/control/pure_pursuit/control_cmd"/>
+  </node>
   
     
   <!-- MPC -->
@@ -132,6 +164,9 @@
     <param name="QN1" value="0.882" />
     <param name="QN2" value="0.96" />
     <param name="QN3" value="2.6" />
+    <remap from="/control/command/control_cmd" to="/control/mpc/control_cmd"/>
+    <remap from="/awsim/control_cmd" to="/control/mpc/awsim_cmd"/>
+    <remap from="/control/command/actuation_cmd" to="/control/mpc/actuation_cmd"/>
   </node>
     
   <group>
@@ -167,6 +202,8 @@
     </node_container>
 
   </group> 
-
+  
+  # remap
+  <node pkg="mpc_controller" exec="mux_switcher.py" name="mux_switcher" output="screen"/>
 
 </launch>
