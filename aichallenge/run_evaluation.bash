@@ -253,7 +253,23 @@ echo "$PID_ROSBAG" >>"$PID_FILE"
 get_child_pids "$PID_ROSBAG"
 
 # Wait for AWSIM to finish (this is the main process we're waiting for)
+# wait "$PID_AWSIM"
+# Start a 100-second timeout process
+(
+    sleep 260
+    echo "Timeout: 100 seconds has passed. Terminating the process."
+    # Send a termination signal to the main script to trigger cleanup
+    kill $$
+) &
+PID_TIMEOUT=$!
+
+# Wait for AWSIM to finish, or until the timeout is reached
 wait "$PID_AWSIM"
+
+# If AWSIM finishes before the timeout, kill the timeout process
+# Redirect error output to /dev/null in case the timeout process has already finished
+kill "$PID_TIMEOUT" 2>/dev/null
+
 
 # Stop recording rviz2
 echo "Stop screen capture"

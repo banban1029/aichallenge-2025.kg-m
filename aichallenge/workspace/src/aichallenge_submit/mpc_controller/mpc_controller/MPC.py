@@ -164,7 +164,7 @@ class MPC:
         self.optimizer = osqp.OSQP()
         self.optimizer.setup(P=P, q=q, A=A, l=l, u=u, verbose=False)
 
-    def get_control(self):
+    def get_control(self, steer_gain):
         """
         Get control signal given the current position of the car. Solves a
         finite time optimization problem based on the linearized car model.
@@ -194,7 +194,7 @@ class MPC:
             control_signals[1::2] = np.arctan(control_signals[1::2] *
                                               self.model.length)
             v = control_signals[0]
-            delta = control_signals[3]*1.4
+            delta = control_signals[3]*1.0
 
             # Update control signals
             self.current_control = control_signals

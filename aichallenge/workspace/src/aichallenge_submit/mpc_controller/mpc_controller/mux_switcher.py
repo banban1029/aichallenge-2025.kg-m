@@ -2,19 +2,19 @@ import rclpy
 from rclpy.node import Node
 from rclpy.executors import MultiThreadedExecutor
 from autoware_auto_control_msgs.msg import AckermannControlCommand
+from geometry_msgs.msg import PoseStamped
 import threading
-import time
 
 class ControllerSwitcher(Node):
     """
-    最初の40秒間はPure Pursuitの制御指令を3つのトピックに配信し、
-    その後MPCの3つの制御指令をそれぞれ対応するトピックに切り替えて転送するノード。
+    特定の領域に到達するまではPure Pursuitの制御指令を配信し、
+    領域到達後にMPCの制御指令に切り替えて転送するノード。
     """
     def __init__(self):
         super().__init__('mux_switcher')
 
-        # MPCを使用するかどうかの状態フラグ
-        self.use_mpc = False
+        # Pure Pursuitを使用するかどうかの状態フラグ (True: Pure Pursuit, False: MPC)
+        self.pitin_flg = True
         # スレッドセーフなアクセスのためのロック
         self.lock = threading.Lock()
         
@@ -33,21 +33,28 @@ class ControllerSwitcher(Node):
         self.sub_mpc_actuation = self.create_subscription(
             AckermannControlCommand, '/control/mpc/actuation_cmd', self.mpc_actuation_callback, 1)
         
-        # 40秒後にMPCに切り替えるための別スレッドを開始
-        self.switch_thread = threading.Thread(target=self.timed_switch)
-        self.switch_thread.start()
+        # 自己位置を購読するためのSubscriber
+        self.sub_pose = self.create_subscription(
+            PoseStamped, '/localization/pose', self.pose_callback, 1)
+            
+    def pose_callback(self, msg: PoseStamped):
+        """自己位置を受信し、特定の領域内に入ったか判定する。"""
+        current_x = msg.pose.position.x
+        current_y = msg.pose.position.y
 
-    def timed_switch(self):
-        """40秒待機してから、use_mpcフラグをTrueに設定する。"""
-        time.sleep(40)
         with self.lock:
-            self.use_mpc = True
+            # pitin_flgがTrue（まだ切り替わっていない）かつ、指定領域に入った場合
+            if self.pitin_flg and (current_x <= 89630 and current_y >= 43130):
+                self.pitin_flg = False
+                self.get_logger().info(
+                    f"Target area reached at (x: {current_x}, y: {current_y}). Switching from Pure Pursuit to MPC."
+                )
 
     def pp_callback(self, msg):
         """Pure Pursuitからのメッセージを受信したときの処理。"""
         with self.lock:
-            # MPCに切り替わる前のみ実行
-            if not self.use_mpc:
+            # MPCに切り替わる前（pitin_flgがTrue）のみ実行
+            if self.pitin_flg:
                 # 1つの指令を3つのトピックすべてに配信する
                 self.pub_control_cmd.publish(msg)
                 self.pub_awsim_cmd.publish(msg)
@@ -56,20 +63,20 @@ class ControllerSwitcher(Node):
     def mpc_control_callback(self, msg):
         """MPCのcontrol_cmdを受信したときの処理。"""
         with self.lock:
-            # MPCに切り替わった後のみ実行
-            if self.use_mpc:
+            # MPCに切り替わった後（pitin_flgがFalse）のみ実行
+            if not self.pitin_flg:
                 self.pub_control_cmd.publish(msg)
 
     def mpc_awsim_callback(self, msg):
         """MPCのawsim_cmdを受信したときの処理。"""
         with self.lock:
-            if self.use_mpc:
+            if not self.pitin_flg:
                 self.pub_awsim_cmd.publish(msg)
                 
     def mpc_actuation_callback(self, msg):
         """MPCのactuation_cmdを受信したときの処理。"""
         with self.lock:
-            if self.use_mpc:
+            if not self.pitin_flg:
                 self.pub_actuation_cmd.publish(msg)
 
 def main(args=None):

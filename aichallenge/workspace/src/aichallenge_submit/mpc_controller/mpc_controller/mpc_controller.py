@@ -29,7 +29,9 @@ class MPCController(Node):
         self.declare_parameter('map_origin_y', 43116.40095341299)
         self.declare_parameter('map_resolution', 0.1)
         self.declare_parameter('map_occupied_thresh', 165.75) # 0.65 * 255
-        self.declare_parameter('N', 30)
+        self.declare_parameter('N', 12)
+        self.declare_parameter('Ts', 0.07)
+        self.declare_parameter('steer_gain', 1.0)
         self.declare_parameter('Q1', 1.0)
         self.declare_parameter('Q2', 0.1)
         self.declare_parameter('Q3', 1.0586)
@@ -72,6 +74,8 @@ class MPCController(Node):
         map_resolution = self.get_parameter('map_resolution').get_parameter_value().double_value
         map_occupied_thresh = self.get_parameter('map_occupied_thresh').get_parameter_value().double_value
         N = self.get_parameter('N').get_parameter_value().integer_value
+        Ts = self.get_parameter('Ts').get_parameter_value().double_value
+        steer_gain = self.get_parameter('steer_gain').get_parameter_value().double_value
         Q1 = self.get_parameter('Q1').get_parameter_value().double_value
         Q2 = self.get_parameter('Q2').get_parameter_value().double_value
         Q3 = self.get_parameter('Q3').get_parameter_value().double_value
@@ -80,6 +84,7 @@ class MPCController(Node):
         QN1 = self.get_parameter('QN1').get_parameter_value().double_value
         QN2 = self.get_parameter('QN2').get_parameter_value().double_value
         QN3 = self.get_parameter('QN3').get_parameter_value().double_value
+        self.steer_gain = steer_gain
         
         map = Map(file_path=map_file, origin=map_origin, resolution=map_resolution, threshold_occupied=map_occupied_thresh)
         
@@ -98,13 +103,13 @@ class MPCController(Node):
                                        max_width=4.0, # Adjust based on your track
                                        circular=True) # The provided data is likely not circular
         wheel_base = self.get_parameter('wheel_base').get_parameter_value().double_value
-        self.car = BicycleModel(length=wheel_base, width=0.1, reference_path=reference_path, Ts=0.05)
+        self.car = BicycleModel(length=wheel_base, width=0.1, reference_path=reference_path, Ts=Ts)
 
         Q = sparse.diags([Q1, Q2, Q3])
         R = sparse.diags([R1, R2])
         QN = sparse.diags([QN1, QN2, QN3])
         v_max = 10.0
-        delta_max = 0.5
+        delta_max = 0.66
         #ay_max = 4.0
         ay_max = 100000.0  # m/s^2  # より高い横Gを許容
         InputConstraints = {'umin': np.array([0.0, -np.tan(delta_max)/self.car.length]),
@@ -170,7 +175,7 @@ class MPCController(Node):
         self.mpc.Q = sparse.diags(q_diag)
         self.mpc.QN = sparse.diags(qn_diag)
 
-        u = self.mpc.get_control()
+        u = self.mpc.get_control(self.steer_gain)
         # 制御指令をPublish
         cmd = AckermannControlCommand()
         cmd.stamp = self.get_clock().now().to_msg()
@@ -190,6 +195,7 @@ class MPCController(Node):
             MIN_ACCEL = 22.0
             acceleration_tmp = speed_proportional_gain_ * (u[0] - current_longitudinal_vel)
             cmd.longitudinal.acceleration = max(MIN_ACCEL, min(acceleration_tmp, MAX_ACCEL))                    
+        
         self.pub_cmd_.publish(cmd)
         self.pub_cmd_direct_.publish(cmd)
         self.pub_cmd_act_.publish(cmd)
