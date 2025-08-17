@@ -34,10 +34,10 @@ class SteeringEnhancer : public rclcpp::Node
         msg_pub = msg;
 
         msg_pub.lateral.steering_tire_angle = 1.4 * msg.lateral.steering_tire_angle;
-        if(velocity_ < 9.6)
+        if(velocity_ < 9.4)
             msg_pub.longitudinal.acceleration = 10.0;
         else
-            msg_pub.longitudinal.acceleration = 0.0;
+            msg_pub.longitudinal.acceleration = 0.4;
 
         publisher_->publish(msg_pub);
     }
