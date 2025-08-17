@@ -31,7 +31,7 @@ public:
   CSVToTrajectory() : Node("csv_to_trajectory_node")
   {
     const auto rb_qos = rclcpp::QoS(rclcpp::KeepLast(1)).durability_volatile().reliable();
-    pub_ = this->create_publisher<Trajectory>("trajectory", rb_qos);
+    pub_ = this->create_publisher<Trajectory>("/hide/trajectory", rb_qos);
     set_parameter_callback_handle_ = this->add_on_set_parameters_callback(
       std::bind(&CSVToTrajectory::on_parameter_event, this, std::placeholders::_1));
 
