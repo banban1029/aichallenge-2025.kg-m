@@ -23,7 +23,7 @@
                         <remap from="~/input/current_accel" to="/localization/acceleration"/>
                         <remap from="~/input/current_operation_mode" to="/system/operation_mode/state"/>
                         <remap from="~/output/predicted_trajectory" to="/lateral/predicted_trajectory"/>
-                        <remap from="~/output/control_cmd" to="/awsim/control_cmd"/>
+                        <remap from="~/output/control_cmd" to="/control/raw_cmd"/>
                         <param name="lateral_controller_mode" value="mpc"/>
                         <param name="longitudinal_controller_mode" value="pid"/>
                         <param from="$(find-pkg-share aichallenge_submit_launch)/config/trajectory_follower/nearest_search.param.yaml"/>
