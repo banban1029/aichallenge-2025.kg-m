@@ -37,7 +37,7 @@ class SteeringEnhancer : public rclcpp::Node
         if(velocity_ < 9.4)
             msg_pub.longitudinal.acceleration = 10.0;
         else
-            msg_pub.longitudinal.acceleration = 0.4;
+            msg_pub.longitudinal.acceleration = 0.0;
 
         publisher_->publish(msg_pub);
     }

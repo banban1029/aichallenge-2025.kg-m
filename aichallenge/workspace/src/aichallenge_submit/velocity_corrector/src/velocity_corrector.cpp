@@ -24,7 +24,7 @@ class VelocityCorrector : public rclcpp::Node
     {
         VelocityReport msg_pub = VelocityReport();
         msg_pub = msg;
-        msg_pub.longitudinal_velocity = msg.longitudinal_velocity - 0.7;
+        msg_pub.longitudinal_velocity = msg.longitudinal_velocity - 0.5;
         publisher_->publish(msg_pub);
     }
 };
