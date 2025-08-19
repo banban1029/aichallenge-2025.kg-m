@@ -48,7 +48,7 @@ class TopicLogger(Node):
         self.velocity = None
         self.gnss = None
 
-        self.create_subscription(VelocityReport, '/vehicle/status/velocity_status', self.velocity_callback, 10)
+        self.create_subscription(VelocityReport, '/vehicle/status/velocity_corrected', self.velocity_callback, 10)
         self.create_subscription(PoseWithCovarianceStamped, '/sensing/gnss/pose_with_covariance', self.gnss_callback, 10)
 
         self.create_timer(0.1, self.write_csv)  # 10Hz
