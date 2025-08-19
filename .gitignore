@@ -5,3 +5,4 @@
 *.db3
 rosbag2*/
 *.mp4
+/aichallenge/assets/logs
