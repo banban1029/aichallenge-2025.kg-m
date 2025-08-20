@@ -3,6 +3,9 @@ numpy==1.26.4
 matplotlib
 scipy
 ecos
-pandas
 plotly
 kaleido
+transforms3d==0.4.2
+pandas==1.3.5
+numpy==1.26.4
+optuna
