@@ -131,7 +131,7 @@
   </group>
 
   <!-- Pure Pursuit -->
-  <let name="steering_tire_angle_gain_var" value="1.00" if="$(var simulation)"/>
+  <let name="steering_tire_angle_gain_var" value="1.50" if="$(var simulation)"/>
   <let name="steering_tire_angle_gain_var" value="1.639" unless="$(var simulation)"/>
 
   <node pkg="simple_pure_pursuit" exec="simple_pure_pursuit" name="simple_pure_pursuit_node" output="screen">
@@ -154,7 +154,7 @@
     <param name="map_file_path" value="$(find-pkg-share mpc_controller)/maps/occupancy_grid_map.pgm" />
     <param name="raceline_file_path" value="$(find-pkg-share mpc_controller)/maps/raceline_manual_20250726.csv" />
     
-    <param name="map_origin_x" value="89608.61776988552" />
+    <param name="map_origin_x" value="89608.39300133282" />
     <param name="map_origin_y" value="43116.40095341299" />
     <param name="map_resolution" value="0.1" />
     <param name="map_occupied_thresh" value="165.75" />

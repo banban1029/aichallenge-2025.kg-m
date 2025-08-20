@@ -180,20 +180,20 @@ class MPCController(Node):
         cmd = AckermannControlCommand()
         cmd.stamp = self.get_clock().now().to_msg()
         cmd.longitudinal.stamp = cmd.stamp
-        cmd.longitudinal.speed = u[0]
+        cmd.longitudinal.speed = u[0] - 2/3.6
         cmd.lateral.stamp = cmd.stamp
         cmd.lateral.steering_tire_angle = u[1]
         # calc longitudinal speed and acceleration
         MAX_ACCEL = 120.0
         MIN_ACCEL = -0.3
-        if(current_longitudinal_vel >= 34.4/3.6):
+        if(current_longitudinal_vel >= 33.7/3.6):
             speed_proportional_gain_ = 1.8
-            acceleration_tmp = speed_proportional_gain_ * (u[0] - current_longitudinal_vel)
+            acceleration_tmp = speed_proportional_gain_ * (u[0] - 2/3.6 - current_longitudinal_vel)
             cmd.longitudinal.acceleration = max(MIN_ACCEL, min(acceleration_tmp, MAX_ACCEL))
         else:
             speed_proportional_gain_ = 10.0
             MIN_ACCEL = 22.0
-            acceleration_tmp = speed_proportional_gain_ * (u[0] - current_longitudinal_vel)
+            acceleration_tmp = speed_proportional_gain_ * (u[0] - 2/3.6 - current_longitudinal_vel)
             cmd.longitudinal.acceleration = max(MIN_ACCEL, min(acceleration_tmp, MAX_ACCEL))                    
         
         self.pub_cmd_.publish(cmd)
