@@ -66,7 +66,8 @@
     <!-- Localization -->
     
     
-  <let name="pose_additional_delay_var" value="0.3" />
+    
+  <let name="pose_additional_delay_var" value="0.2" />
   <group>
     <push-ros-namespace namespace="localization"/>
     <include file="$(find-pkg-share gyro_odometer)/launch/gyro_odometer.launch.xml">
@@ -159,27 +160,27 @@
     <param name="map_occupied_thresh" value="165.75" />
     <param name="N" value="20" />
     <param name="Ts" value="0.05" />
-    <param name="steer_gain" value="1.4" />
-    <param name="Q1" value="0.2" />
+    <param name="steer_gain" value="1.5" />
+    <param name="Q1" value="0.168" />
     <param name="Q2" value="0.4" />
-    <param name="Q3" value="0.4" />
+    <param name="Q3" value="0.5" />
     <param name="R1" value="0.0" />
-    <param name="R2" value="2.1626" />
-    <param name="QN1" value="0.5" />
-    <param name="QN2" value="0.5" />
-    <param name="QN3" value="0.5" />
-    <remap from="/control/command/control_cmd" to="/control/mpc/control_cmd"/>
-    <remap from="/awsim/control_cmd" to="/control/mpc/awsim_cmd"/>
-    <remap from="/control/command/actuation_cmd" to="/control/mpc/actuation_cmd"/>
+    <param name="R2" value="1.5" />
+    <param name="QN1" value="0.2" />
+    <param name="QN2" value="0.2" />
+    <param name="QN3" value="0.47759512323475567" />
+    <remap from="/control/command/control_cmd" to="/control/mpc/control_cmd" />
+    <remap from="/awsim/control_cmd" to="/control/mpc/awsim_cmd" />
+    <remap from="/control/command/actuation_cmd" to="/control/mpc/actuation_cmd" />
   </node>
     
   <group>
-    <push-ros-namespace namespace="map"/>
+    <push-ros-namespace namespace="map" />
 
-    <!-- map_container -->
+    
     <node_container pkg="rclcpp_components" exec="component_container" name="map_container" namespace="">
 
-      <!-- map_loader::Lanelet2MapLoaderNode -->
+      
       <composable_node pkg="map_loader" plugin="Lanelet2MapLoaderNode" name="lanelet2_map_loader" namespace="">
         <remap from="output/lanelet2_map" to="vector_map" />
         <param name="lanelet2_map_path" value="$(var map_path)/$(var lanelet2_map_file)" />
@@ -187,7 +188,7 @@
         <extra_arg name="use_intra_process_comms" value="false" />
       </composable_node>
 
-      <!-- map_loader::Lanelet2MapVisualizationNode -->
+      
       <composable_node pkg="map_loader" plugin="Lanelet2MapVisualizationNode" name="lanelet2_map_visualization" namespace="">
         <remap from="input/lanelet2_map" to="vector_map" />
         <remap from="output/lanelet2_map_marker" to="vector_map_marker" />
@@ -196,7 +197,7 @@
         <extra_arg name="use_intra_process_comms" value="false" />
       </composable_node>
 
-      <!-- map_tf_generator::VectorMapTFGeneratorNode -->
+      
       <composable_node pkg="map_tf_generator" plugin="VectorMapTFGeneratorNode" name="vector_map_tf_generator" namespace="">
         <param name="map_frame" value="map" />
         <param name="viewer_frame" value="viewer" />

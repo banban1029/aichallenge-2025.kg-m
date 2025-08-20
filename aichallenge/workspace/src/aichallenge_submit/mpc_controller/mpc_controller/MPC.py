@@ -147,7 +147,7 @@ class MPC:
         u = np.hstack([ueq, uineq])
 
         # Set cost matrices
-        decay_factor = 0.95  # 減衰率 (0 < factor <= 1.0)。1.0に近いほど変化が緩やかになる
+        decay_factor = 1.0  # 減衰率 (0 < factor <= 1.0)。1.0に近いほど変化が緩やかになる
         Q_decayed = []
         R_decayed = []
         for n in range(self.N):
@@ -194,7 +194,7 @@ class MPC:
             control_signals[1::2] = np.arctan(control_signals[1::2] *
                                               self.model.length)
             v = control_signals[0]
-            delta = control_signals[3]*1.0
+            delta = control_signals[3]*steer_gain
 
             # Update control signals
             self.current_control = control_signals
