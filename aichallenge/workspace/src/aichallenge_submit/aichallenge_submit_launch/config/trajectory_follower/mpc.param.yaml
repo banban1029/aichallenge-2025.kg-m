@@ -77,5 +77,5 @@
     vehicle.mass_fr: 1.0
     vehicle.mass_rl: 1.0
     vehicle.mass_rr: 1.0
-    vehicle.cf: 100.0
-    vehicle.cr: 100.0
+    vehicle.cf: 95.0
+    vehicle.cr: 95.0
