@@ -2,37 +2,44 @@
 #include <string>
 #include <rclcpp/rclcpp.hpp>
 #include <ament_index_cpp/get_package_share_directory.hpp>
+#include <autoware_auto_vehicle_msgs/msg/velocity_report.hpp>
 
 using namespace std::chrono_literals;
 using namespace std::placeholders;
+using VelocityReport = autoware_auto_vehicle_msgs::msg::VelocityReport;
 
 class TrajectoryChanger : public rclcpp::Node
 {
     public:
     TrajectoryChanger(): Node("trajectory_changer")
     {
-        timer_ = this->create_wall_timer(30000ms, std::bind(&TrajectoryChanger::callback, this));
+        flag_ = false;
         param_client_ = std::make_shared<rclcpp::AsyncParametersClient>(this, "/planning/scenario_planning/simple_trajectory_generator");
+        subscription_ = this->create_subscription<VelocityReport>
+        ("/vehicle/status/velocity_corrected", 10, std::bind(&TrajectoryChanger::callback, this, _1));
     }
 
     private:
-    rclcpp::TimerBase::SharedPtr timer_{nullptr};
-    rclcpp::AsyncParametersClient::SharedPtr param_client_{nullptr};
+    bool flag_;
+    rclcpp::AsyncParametersClient::SharedPtr param_client_;
+    rclcpp::Subscription<VelocityReport>::SharedPtr subscription_;
 
-    void callback()
+    void callback(const VelocityReport &msg) 
     {
-        if (!param_client_->service_is_ready()) 
+        if( !flag_ && msg.longitudinal_velocity > 8.5)
         {
-            RCLCPP_WARN(this->get_logger(), "service not ready");
+            if (!param_client_->service_is_ready()) 
+            {
+                RCLCPP_WARN(this->get_logger(), "service not ready");
+            }
+            else
+            {
+                std::string path = ament_index_cpp::get_package_share_directory("simple_trajectory_generator");
+                param_client_->set_parameters({rclcpp::Parameter("csv_path", path + "/data/trajectory2.csv")});
+                RCLCPP_INFO(this->get_logger(), "trajectory changed");
+                flag_ = true;
+            }
         }
-        else
-        {
-            std::string path = ament_index_cpp::get_package_share_directory("simple_trajectory_generator");
-            param_client_->set_parameters({rclcpp::Parameter("csv_path", path + "/data/trajectory2.csv")});
-            RCLCPP_INFO(this->get_logger(), "trajectory changed");
-        }
-
-        timer_->cancel();
     }
 };
 

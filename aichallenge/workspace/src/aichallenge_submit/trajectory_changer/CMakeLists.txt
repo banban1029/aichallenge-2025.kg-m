@@ -9,6 +9,7 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(ament_index_cpp REQUIRED)
+find_package(autoware_auto_vehicle_msgs REQUIRED)
 # uncomment the following section in order to fill in
 # further dependencies manually.
 # find_package(<dependency> REQUIRED)
@@ -20,6 +21,7 @@ add_executable(trajectory_changer
 ament_target_dependencies(trajectory_changer
   rclcpp
   ament_index_cpp
+  autoware_auto_vehicle_msgs
 )
 
 install(TARGETS
