@@ -1,5 +1,7 @@
 #include <memory>
+#include <string>
 #include <rclcpp/rclcpp.hpp>
+#include <ament_index_cpp/get_package_share_directory.hpp>
 
 using namespace std::chrono_literals;
 using namespace std::placeholders;
@@ -25,8 +27,8 @@ class TrajectoryChanger : public rclcpp::Node
         }
         else
         {
-            param_client_->set_parameters({rclcpp::Parameter("csv_path", 
-                "/aichallenge/workspace/src/aichallenge_submit/simple_trajectory_generator/data/trajectory2.csv")});
+            std::string path = ament_index_cpp::get_package_share_directory("simple_trajectory_generator");
+            param_client_->set_parameters({rclcpp::Parameter("csv_path", path + "/data/trajectory2.csv")});
             RCLCPP_INFO(this->get_logger(), "trajectory changed");
         }
 

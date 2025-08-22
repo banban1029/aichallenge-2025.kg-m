@@ -8,6 +8,7 @@ endif()
 # find dependencies
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(ament_index_cpp REQUIRED)
 # uncomment the following section in order to fill in
 # further dependencies manually.
 # find_package(<dependency> REQUIRED)
@@ -18,6 +19,7 @@ add_executable(trajectory_changer
 
 ament_target_dependencies(trajectory_changer
   rclcpp
+  ament_index_cpp
 )
 
 install(TARGETS
