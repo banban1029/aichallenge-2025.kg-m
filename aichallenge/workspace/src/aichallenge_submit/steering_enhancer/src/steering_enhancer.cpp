@@ -3,7 +3,6 @@
 #include <autoware_auto_control_msgs/msg/ackermann_control_command.hpp>
 #include <autoware_auto_vehicle_msgs/msg/velocity_report.hpp>
 
-using namespace std::chrono_literals;
 using std::placeholders::_1;
 using AckermannControlCommand = autoware_auto_control_msgs::msg::AckermannControlCommand;
 using VelocityReport = autoware_auto_vehicle_msgs::msg::VelocityReport;
@@ -17,8 +16,6 @@ class SteeringEnhancer : public rclcpp::Node
 
         publisher_ = this->create_publisher<AckermannControlCommand>("/awsim/control_cmd", 10);
 
-        timer_ = this->create_wall_timer(30000ms, std::bind(&SteeringEnhancer::callback_timer, this));
-
         subscription_ = this->create_subscription<AckermannControlCommand>
         ("/control/raw_cmd", 10, std::bind(&SteeringEnhancer::callback, this, _1));
         subscription_pure_ = this->create_subscription<AckermannControlCommand>
@@ -31,7 +28,6 @@ class SteeringEnhancer : public rclcpp::Node
 
     private:
     bool pure_;
-    rclcpp::TimerBase::SharedPtr timer_;
     rclcpp::Publisher<AckermannControlCommand>::SharedPtr publisher_;
     rclcpp::Subscription<AckermannControlCommand>::SharedPtr subscription_;
     rclcpp::Subscription<AckermannControlCommand>::SharedPtr subscription_pure_;
@@ -58,7 +54,15 @@ class SteeringEnhancer : public rclcpp::Node
     void callback_pure(const AckermannControlCommand &msg) const
     {
         if(pure_)
-            publisher_->publish(msg);
+        {
+            AckermannControlCommand msg_pub = AckermannControlCommand();
+            msg_pub = msg;
+
+            msg_pub.longitudinal.acceleration = 0.8;
+
+            publisher_->publish(msg_pub);
+
+        }
     }
 
     void callback_vel(const VelocityReport &msg) 
@@ -67,11 +71,6 @@ class SteeringEnhancer : public rclcpp::Node
 
         if(velocity_ >= 6.0)
             pure_ = false;
-    }
-
-    void callback_timer()
-    {
-        
     }
 };
 
