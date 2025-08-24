@@ -16,14 +16,17 @@ from pathlib import Path
 # ======================
 # Constants (一括管理)
 # ======================
+
 OUTPUT_BASE = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'output'))
 RUN_TIMEOUT = 300.0          # 評価プロセスの総タイムアウト
 ZERO_VEL_WINDOW = 30.0       # 速度0が続いたら止める窓長[sec]
 VEL_EPS = 0.10               # 速度0判定[m/s]
-BIG_PENALTY = 1_000_000.0    # 失敗時の大きなスコア
+BIG_PENALTY = 1_000_000.0    # 例外時の大きなスコア
+INITIAL_SCORE = 100.0        # １周も出来なかった場合のスコア
 RUN_DIR_REGEX = re.compile(r'^\d{8}-\d{6}(?:-\d+)?$')  # 20250812-210130(-PID)
 
 STUDY_NAME = 'autoware-turning'
+N_TRIALS = 10 #試行回数
 DB_URL = f'sqlite:///{STUDY_NAME}.db'
 YAML_TARGET = './workspace/src/aichallenge_submit/aichallenge_submit_launch/config/trajectory_follower/mpc.param.yaml'
 
@@ -438,19 +441,13 @@ def stop_shadow_recorder(proc, grace=8):
 # ======================
 # Scoring
 # ======================
-def score_from_result(summary):
+def score_from_result(details):
     """小さいほど良い。完走=合計ラップ、それ以外=進捗ペナルティ式"""
-    laps = summary.get("laps", [])
-    status = summary.get("status")
-    if status == "success" and len(laps) == 6:
-        return sum(laps)
-    partial = summary.get("partial", {}) or {}
-    completed = len(laps)
-    s_on_lap = float(partial.get("s_on_lap_m", 0.0) or 0.0)
-    total_dist = float(partial.get("total_distance_m", 0.0) or 0.0)
-    total_elapsed = float(partial.get("total_elapsed_sec", 0.0) or 0.0)
-    PENALTY = BIG_PENALTY
-    return PENALTY - (completed * 10000.0 + s_on_lap * 50.0 + total_dist * 5.0 + total_elapsed * 20.0)
+    laps = details.get("laps", [])
+    if len(laps) > 0:
+        return min(laps)
+    else:
+        return INITIAL_SCORE
 
 def fallback_score_from_watcher(watcher_last, bag_elapsed_override: float | None = None):
     """result-summary.json が無いときの救済(bag秒を強く、wall秒を弱く)"""
@@ -466,17 +463,17 @@ def fallback_score_from_watcher(watcher_last, bag_elapsed_override: float | None
 def objective(trial):
     # ---- search space (絞り込み済み) ----
     N  = trial.suggest_int("mpc_prediction_horizon", 40, 90)
-    dt = trial.suggest_float("mpc_prediction_dt", 0.06, 0.12)
+    dt = trial.suggest_float("mpc_prediction_dt", 0.01, 0.2)
     T  = N * dt
     if T < 3.5:
         dt = 3.5 / N
     elif T > 7.0:
         dt = 7.0 / N
 
-    w_lat  = trial.suggest_float("mpc_weight_lat_error", 0.2, 3.0, log=True)
-    w_head = trial.suggest_float("mpc_weight_heading_error", 0.3, 3.0, log=True)
+    w_lat  = trial.suggest_float("mpc_weight_lat_error", 0.1, 2, log=True)
+    w_head = trial.suggest_float("mpc_weight_heading_error", 0.1, 2, log=True)
     w_u    = trial.suggest_float("mpc_weight_steering_input", 10.0, 200.0, log=True)
-    w_ur   = trial.suggest_float("mpc_weight_steer_rate", 1e-3, 1.0, log=True)
+    #w_ur   = trial.suggest_float("mpc_weight_steer_rate", 1e-3, 1.0, log=True)
 
     params = {
         "mpc_prediction_horizon": N,
@@ -484,10 +481,11 @@ def objective(trial):
         "mpc_weight_lat_error": w_lat,
         "mpc_weight_heading_error": w_head,
         "mpc_weight_steering_input": w_u,
-        "mpc_weight_steer_rate": w_ur,
+        #"mpc_weight_steer_rate": w_ur,
     }
 
     try:
+        #Autowareのビルド
         modify_yaml_parameter(YAML_TARGET, params)
         print("-" * 50)
         print("YAML parameters updated successfully")
@@ -498,76 +496,91 @@ def objective(trial):
             print(f"build_autoware failed:\n{ba_result.stderr}")
             return BIG_PENALTY
 
-        eval_cmd = ['./run_evaluation.bash', 'dev', 'gpu'] if os.path.exists('./run_evaluation.bash') else ['./run_evaluation.sh', 'dev', 'gpu']
-
-        t0 = time.time()
-        watcher = ProgressWatcher(output_base=OUTPUT_BASE)
-        watcher.start(t0)
-
-        tag = time.strftime("%Y%m%d-%H%M%S")
-        shadow_proc, shadow_dir = start_shadow_clock_recorder(tag)
-
-        try:
-            run_result = run_eval_with_watchdog(eval_cmd, "Running evaluation (GPU)...", timeout=RUN_TIMEOUT, window=ZERO_VEL_WINDOW, v_eps=VEL_EPS)
-        finally:
-            watcher.stop()
+        score_min = INITIAL_SCORE
+        for _ in range(5): #各チューニングにつき5回実行
             try:
-                stop_shadow_recorder(shadow_proc)
-            except Exception:
-                pass
+                #evaluationの実行
+                eval_cmd = ['./run_evaluation.bash', 'dev', 'gpu'] if os.path.exists('./run_evaluation.bash') else ['./run_evaluation.sh', 'dev', 'gpu']
+                t0 = time.time()
+                watcher = ProgressWatcher(output_base=OUTPUT_BASE)
+                watcher.start(t0)
+                tag = time.strftime("%Y%m%d-%H%M%S")
+                shadow_proc, shadow_dir = start_shadow_clock_recorder(tag)
+                        
+                try:
+                    run_result = run_eval_with_watchdog(eval_cmd, "Running evaluation (GPU)...", timeout=RUN_TIMEOUT, window=ZERO_VEL_WINDOW, v_eps=VEL_EPS)
+                finally:
+                    watcher.stop()
+                    try:
+                        stop_shadow_recorder(shadow_proc)
+                    except Exception:
+                        pass
 
-        if run_result.returncode != 0:
-            print(f"Evaluation failed:\n{run_result.stderr}")
+                if run_result.returncode != 0:
+                    print(f"Evaluation failed:\n{run_result.stderr}")
 
-        # RUN_DIR を特定（stdoutの RUN_DIR=... 最優先）
-        m = re.search(r"^RUN_DIR=(.+)$", run_result.stdout or "", re.M)
-        latest_folder = m.group(1).strip() if m else find_new_run_dir(OUTPUT_BASE, t0=t0, timeout=180)
 
-        if latest_folder is None or not os.path.isdir(latest_folder):
-            print("Could not locate RUN_DIR; falling back to external progress")
-            bag_final = run_result.stop_after_sec
-            if bag_final is None:
-                bag_final = bag_elapsed_sec_from_dir(shadow_dir)
-            if bag_final is not None and watcher.last is not None:
-                watcher.last["bag_elapsed_sec"] = bag_final
-            score = fallback_score_from_watcher(watcher.last, bag_elapsed_override=bag_final)
-            print(f"[FALLBACK] score={score:.1f} (no RUN_DIR)")
-            trial.set_user_attr("run_dir", None)
-            trial.set_user_attr("stop_after_sec", run_result.stop_after_sec)
-            trial.set_user_attr("triggered", run_result.triggered)
-            trial.set_user_attr("wall_elapsed_sec", watcher.last.get("wall_elapsed_sec"))
-            trial.set_user_attr("bag_elapsed_sec", bag_final)
-            return score
+                # RUN_DIR を特定（stdoutの RUN_DIR=... 最優先）
+                m = re.search(r"^RUN_DIR=(.+)$", run_result.stdout or "", re.M)
+                latest_folder = m.group(1).strip() if m else find_new_run_dir(OUTPUT_BASE, t0=t0, timeout=180)
+                # 出力フォルダが見つからない場合
+                if latest_folder is None or not os.path.isdir(latest_folder):
+                    print("Could not locate RUN_DIR; falling back to external progress")
+                    bag_final = run_result.stop_after_sec
+                    if bag_final is None:
+                        bag_final = bag_elapsed_sec_from_dir(shadow_dir)
+                    if bag_final is not None and watcher.last is not None:
+                        watcher.last["bag_elapsed_sec"] = bag_final
+                    print(f"[FALLBACK] (no RUN_DIR)")
+                    trial.set_user_attr("run_dir", None)
+                    trial.set_user_attr("stop_after_sec", run_result.stop_after_sec)
+                    trial.set_user_attr("triggered", run_result.triggered)
+                    trial.set_user_attr("wall_elapsed_sec", watcher.last.get("wall_elapsed_sec"))
+                    trial.set_user_attr("bag_elapsed_sec", bag_final)
+                    continue
 
-        # YAML を RUN_DIR に保存
-        try:
-            shutil.copy2(YAML_TARGET, os.path.join(latest_folder, 'mpc.param.yaml'))
-            print(f"Modified YAML saved to: {latest_folder}/mpc.param.yaml")
-        except Exception as e:
-            print(f"Failed to save YAML to RUN_DIR: {e}")
+                # パラメータのYAML を RUN_DIR に保存
+                try:
+                    shutil.copy2(YAML_TARGET, os.path.join(latest_folder, 'mpc.param.yaml'))
+                    print(f"Modified YAML saved to: {latest_folder}/mpc.param.yaml")
+                except Exception as e:
+                    print(f"Failed to save YAML to RUN_DIR: {e}")
 
-        # result-summary.json があればそれを採用、無ければフォールバック
-        result_file = os.path.join(latest_folder, 'result-summary.json')
-        if os.path.exists(result_file):
-            with open(result_file, 'r') as f:
-                summary = json.load(f)
-            trial.set_user_attr("run_dir", latest_folder)
-            trial.set_user_attr("status", summary.get("status"))
-            score = score_from_result(summary)
-            print(f"[EVAL] status={summary.get('status')}, score={score}")
-            return score
-        else:
-            bag_final = run_result.stop_after_sec or bag_elapsed_sec_from_dir(shadow_dir)
-            if bag_final is not None and watcher.last is not None:
-                watcher.last["bag_elapsed_sec"] = bag_final
-            score = fallback_score_from_watcher(watcher.last, bag_elapsed_override=bag_final)
-            print(f"[FALLBACK] wall={watcher.last.get('wall_elapsed_sec')}, bag={bag_final} → score={score:.1f}")
-            trial.set_user_attr("run_dir", latest_folder)
-            trial.set_user_attr("stop_after_sec", run_result.stop_after_sec)
-            trial.set_user_attr("triggered", run_result.triggered)
-            trial.set_user_attr("wall_elapsed_sec", watcher.last.get("wall_elapsed_sec"))
-            trial.set_user_attr("bag_elapsed_sec", bag_final)
-            return score
+                # result-details.json があればそれを採用、無ければフォールバック
+                result_file = os.path.join(latest_folder, 'result-details.json')
+                if os.path.exists(result_file):
+                    with open(result_file, 'r') as f:
+                        details = json.load(f)
+                    trial.set_user_attr("run_dir", latest_folder)
+                    trial.set_user_attr("status", details.get("status"))
+                    score = score_from_result(details)
+                    print(f"[EVAL] status={details.get('status')}, score={score}")
+                else:
+                    bag_final = run_result.stop_after_sec or bag_elapsed_sec_from_dir(shadow_dir)
+                    if bag_final is not None and watcher.last is not None:
+                        watcher.last["bag_elapsed_sec"] = bag_final
+                    print("result-details.json no found")
+                    trial.set_user_attr("run_dir", latest_folder)
+                    trial.set_user_attr("stop_after_sec", run_result.stop_after_sec)
+                    trial.set_user_attr("triggered", run_result.triggered)
+                    trial.set_user_attr("wall_elapsed_sec", watcher.last.get("wall_elapsed_sec"))
+                    trial.set_user_attr("bag_elapsed_sec", bag_final)
+                    continue
+                
+                #最小スコアを更新してループ終了
+                if score < score_min:
+                    score_min = score
+                continue
+            
+            #例外
+            except subprocess.TimeoutExpired:
+                print("Process timed out")
+                continue
+            except Exception as e:
+                print(f"Error during evaluation: {e}")
+                continue
+    
+        return score_min
 
     except subprocess.TimeoutExpired:
         print("Process timed out")
@@ -586,7 +599,7 @@ def main():
 
     try:
         study = optuna.create_study(direction='minimize', study_name=STUDY_NAME, storage=DB_URL, load_if_exists=True)
-        study.optimize(objective, n_trials=100)
+        study.optimize(objective, n_trials=N_TRIALS)
 
         print("=" * 50)
         print('Study finished')
