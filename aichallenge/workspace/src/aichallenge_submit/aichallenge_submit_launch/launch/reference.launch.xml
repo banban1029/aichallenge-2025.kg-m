@@ -67,7 +67,7 @@
     
     
     
-  <let name="pose_additional_delay_var" value="0.2" />
+  <let name="pose_additional_delay_var" value="0.20" />
   <group>
     <push-ros-namespace namespace="localization"/>
     <include file="$(find-pkg-share gyro_odometer)/launch/gyro_odometer.launch.xml">
@@ -153,6 +153,7 @@
     <param name="wheel_base" value="1.087" />
     <param name="map_file_path" value="$(find-pkg-share mpc_controller)/maps/occupancy_grid_map.pgm" />
     <param name="raceline_file_path" value="$(find-pkg-share mpc_controller)/maps/raceline_manual_20250726.csv" />
+    <param name="sectionline_file_path" value="$(find-pkg-share mpc_controller)/maps/raceline_awsim_30km.csv" />
     
     <param name="map_origin_x" value="89608.39300133282" />
     <param name="map_origin_y" value="43116.40095341299" />
@@ -166,9 +167,9 @@
     <param name="Q3" value="0.5" />
     <param name="R1" value="0.0" />
     <param name="R2" value="1.5" />
-    <param name="QN1" value="0.2" />
-    <param name="QN2" value="0.2" />
-    <param name="QN3" value="0.47759512323475567" />
+    <param name="QN1" value="0.4" />
+    <param name="QN2" value="0.4" />
+    <param name="QN3" value="1.1" />
     <remap from="/control/command/control_cmd" to="/control/mpc/control_cmd" />
     <remap from="/awsim/control_cmd" to="/control/mpc/awsim_cmd" />
     <remap from="/control/command/actuation_cmd" to="/control/mpc/actuation_cmd" />

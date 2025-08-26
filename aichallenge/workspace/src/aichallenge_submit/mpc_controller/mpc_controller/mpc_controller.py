@@ -25,6 +25,7 @@ class MPCController(Node):
         self.declare_parameter('wheel_base', 2.14)
         self.declare_parameter('map_file_path', 'default_map.pgm')
         self.declare_parameter('raceline_file_path', 'default_raceline.csv')
+        self.declare_parameter('sectionline_file_path', 'raceline_awsim_30km.csv')
         self.declare_parameter('map_origin_x', 89608.61776988552)
         self.declare_parameter('map_origin_y', 43116.40095341299)
         self.declare_parameter('map_resolution', 0.1)
@@ -55,18 +56,27 @@ class MPCController(Node):
             Odometry, '/localization/kinematic_state', self.kinematics_callback, qos_kinematic_state)
         #self.sub_trajectory_ = self.create_subscription(
         #    Trajectory, '/planning/scenario_planning/trajectory', self.trajectory_callback, qos_profile)
+        
+        self.kinematics_callback_counter = 0
 
         # MPCの初期化
         self.car = None
         self.mpc = None
         self.trajectory = None
-
+        self.df_sectionline = None
+        self.last_section_idx = None
         self.initialize_mpc()
+        
+        
 
     def initialize_mpc(self):
         # パッケージの共有ディレクトリのパスを取得
         map_file = self.get_parameter('map_file_path').get_parameter_value().string_value
         raceline_file_path = self.get_parameter('raceline_file_path').get_parameter_value().string_value
+        sectionline_file_path = self.get_parameter('sectionline_file_path').get_parameter_value().string_value
+        self.df_sectionline = pd.read_csv(sectionline_file_path)
+        self.get_logger().info(f"Successfully loaded sectionline file from: {sectionline_file_path}")
+ 
         map_origin = [
             self.get_parameter('map_origin_x').get_parameter_value().double_value,
             self.get_parameter('map_origin_y').get_parameter_value().double_value
@@ -124,8 +134,43 @@ class MPCController(Node):
         SpeedProfileConstraints = {'a_min': a_min, 'a_max': a_max, 'v_min': 0.0, 'v_max': v_max, 'ay_max': ay_max}
         self.car.reference_path.compute_speed_profile(SpeedProfileConstraints)
 
+    def get_idx(self, x, y):
+        if self.df_sectionline is None or self.df_sectionline.empty:
+            return 0
+        previous_idx = self.last_section_idx
+        max_len = len(self.df_sectionline)
+        # 初回実行時は全体を探索
+        if self.last_section_idx is None:
+            self.get_logger().info('Performing full search for the closest section.')
+            distances_sq = (self.df_sectionline['x'] - x)**2 + (self.df_sectionline['y'] - y)**2
+            closest_idx = distances_sq.idxmin()
+        else:
+            search_start = self.last_section_idx - 5
+            search_end = self.last_section_idx + 15
+            search_start = max(0, search_start)
+            # 終端を超えた場合の循環処理
+            if search_end >= max_len:
+                window1 = self.df_sectionline.iloc[search_start:max_len]
+                window2 = self.df_sectionline.iloc[0:(search_end % max_len)]
+                search_window_df = pd.concat([window1, window2])
+            else:
+                search_window_df = self.df_sectionline.iloc[search_start:search_end]
+            distances_sq_window = (search_window_df['x'] - x)**2 + (search_window_df['y'] - y)**2
+            closest_idx_in_window = distances_sq_window.idxmin()
+            # --- 誤差が5m以上の場合の再探索 ---
+            min_distance = distances_sq_window.min()
+            if min_distance >= 25.0:
+                distances_sq_full = (self.df_sectionline['x'] - x)**2 + (self.df_sectionline['y'] - y)**2
+                closest_idx = distances_sq_full.idxmin()
+            else:
+                closest_idx = closest_idx_in_window
+        self.last_section_idx = closest_idx
+        return closest_idx
 
     def kinematics_callback(self, msg: Odometry):
+        self.kinematics_callback_counter += 1
+        if self.kinematics_callback_counter % 2 != 0:
+            return
         if self.car is None or self.mpc is None:
             print("self.car is None or self.mpc is None")
             return
@@ -146,54 +191,74 @@ class MPCController(Node):
         self.car.temporal_state.psi = yaw 
         
         #current_wp_index = self.mpc.model.wp_id
-        current_longitudinal_vel = msg.twist.twist.linear.x
+        current_longitudinal_vel = msg.twist.twist.linear.x - 2.0/3.6
         speed_threshold_ms = 28.0 / 3.6
         
-        # 車速に応じてパラメータを変更するため更新。
-        new_Q1 = self.get_parameter('Q1').get_parameter_value().double_value
-        new_Q2 = self.get_parameter('Q2').get_parameter_value().double_value
-        new_Q3 = self.get_parameter('Q3').get_parameter_value().double_value
-        new_QN1 = self.get_parameter('QN1').get_parameter_value().double_value
-        new_QN2 = self.get_parameter('QN2').get_parameter_value().double_value
-        new_QN3 = self.get_parameter('QN3').get_parameter_value().double_value
+        section_idx = self.get_idx(self.car.temporal_state.x, self.car.temporal_state.y)
+        new_R1 = 0.0
+        self.mpc.N = self.get_parameter('N').get_parameter_value().integer_value
+        if section_idx < 25: # 第2コーナー手前まで
+            new_Q1, new_Q2, new_Q3 = self.get_parameter('Q1').get_parameter_value().double_value, self.get_parameter('Q2').get_parameter_value().double_value, 0.8
+            new_QN1, new_QN2, new_QN3 = self.get_parameter('QN1').get_parameter_value().double_value, self.get_parameter('QN2').get_parameter_value().double_value, 1.2
+            new_R2 = 1.3
+        elif section_idx < 37: #第2コーナー終わり
+            new_Q1, new_Q2, new_Q3 = self.get_parameter('Q1').get_parameter_value().double_value, self.get_parameter('Q2').get_parameter_value().double_value, self.get_parameter('Q3').get_parameter_value().double_value
+            new_QN1, new_QN2, new_QN3 = self.get_parameter('QN1').get_parameter_value().double_value, self.get_parameter('QN2').get_parameter_value().double_value, self.get_parameter('QN3').get_parameter_value().double_value
+            new_R2 = self.get_parameter('R2').get_parameter_value().double_value
+        elif section_idx < 48: #第3コーナー手前
+            new_Q1, new_Q2, new_Q3 = self.get_parameter('Q1').get_parameter_value().double_value, self.get_parameter('Q2').get_parameter_value().double_value, 1.5
+            new_QN1, new_QN2, new_QN3 = self.get_parameter('QN1').get_parameter_value().double_value,  self.get_parameter('QN2').get_parameter_value().double_value, 1.2
+            new_R2 = 1.3
+        elif section_idx < 64: #第6コーナー手前
+            new_Q1, new_Q2, new_Q3 = self.get_parameter('Q1').get_parameter_value().double_value, self.get_parameter('Q2').get_parameter_value().double_value, self.get_parameter('Q3').get_parameter_value().double_value
+            new_QN1, new_QN2, new_QN3 = self.get_parameter('QN1').get_parameter_value().double_value, self.get_parameter('QN2').get_parameter_value().double_value, self.get_parameter('QN3').get_parameter_value().double_value
+            new_R2 = self.get_parameter('R2').get_parameter_value().double_value
+        elif section_idx < 91: #高速コーナー手前
+            new_Q1, new_Q2, new_Q3 = self.get_parameter('Q1').get_parameter_value().double_value, self.get_parameter('Q2').get_parameter_value().double_value, self.get_parameter('Q3').get_parameter_value().double_value
+            new_QN1, new_QN2, new_QN3 = self.get_parameter('QN1').get_parameter_value().double_value, self.get_parameter('QN2').get_parameter_value().double_value, self.get_parameter('QN3').get_parameter_value().double_value
+            new_R2 = self.get_parameter('R2').get_parameter_value().double_value
+        else: #高速コーナー〜ホームストレート
+            new_Q1, new_Q2, new_Q3 = self.get_parameter('Q1').get_parameter_value().double_value, self.get_parameter('Q2').get_parameter_value().double_value, 1.0
+            new_QN1, new_QN2, new_QN3 = self.get_parameter('QN1').get_parameter_value().double_value, self.get_parameter('QN2').get_parameter_value().double_value, 1.1
+            new_R2 = self.get_parameter('R2').get_parameter_value().double_value
         # 車速が遅い場合、Q3とQN3の値を下げておく。
         if current_longitudinal_vel <= speed_threshold_ms:
             new_Q1 = self.get_parameter('Q1').get_parameter_value().double_value
             new_Q2 = self.get_parameter('Q2').get_parameter_value().double_value
-            new_Q3 = 2.1
+            new_Q3 = 0.1
             new_QN1 = self.get_parameter('QN1').get_parameter_value().double_value
             new_QN2 = self.get_parameter('QN2').get_parameter_value().double_value
-            new_QN3 = 2.1
+            new_QN3 = 0.1
+            new_R2 = self.get_parameter('R2').get_parameter_value().double_value
         q_diag = self.mpc.Q.diagonal()
         qn_diag = self.mpc.QN.diagonal()
-        q_diag[0] = new_Q1
-        qn_diag[0] = new_QN1
-        q_diag[1] = new_Q2
-        qn_diag[1] = new_QN2
-        q_diag[2] = new_Q3
-        qn_diag[2] = new_QN3
+        r_diag = self.mpc.R.diagonal() 
+        q_diag[0], q_diag[1], q_diag[2] = new_Q1, new_Q2, new_Q3
+        qn_diag[0], qn_diag[1], qn_diag[2] = new_QN1, new_QN2, new_QN3
+        r_diag[0], r_diag[1] = new_R1, new_R2
         self.mpc.Q = sparse.diags(q_diag)
         self.mpc.QN = sparse.diags(qn_diag)
+        self.mpc.R = sparse.diags(r_diag)
 
         u = self.mpc.get_control(self.steer_gain)
         # 制御指令をPublish
         cmd = AckermannControlCommand()
         cmd.stamp = self.get_clock().now().to_msg()
         cmd.longitudinal.stamp = cmd.stamp
-        cmd.longitudinal.speed = u[0] - 2/3.6
+        cmd.longitudinal.speed = u[0]
         cmd.lateral.stamp = cmd.stamp
         cmd.lateral.steering_tire_angle = u[1]
         # calc longitudinal speed and acceleration
         MAX_ACCEL = 120.0
-        MIN_ACCEL = -0.3
-        if(current_longitudinal_vel >= 33.7/3.6):
-            speed_proportional_gain_ = 1.8
+        MIN_ACCEL = 0.0
+        if(current_longitudinal_vel >= 32.4/3.6):
+            speed_proportional_gain_ = 2.0
             acceleration_tmp = speed_proportional_gain_ * (u[0] - 2/3.6 - current_longitudinal_vel)
             cmd.longitudinal.acceleration = max(MIN_ACCEL, min(acceleration_tmp, MAX_ACCEL))
         else:
-            speed_proportional_gain_ = 10.0
+            speed_proportional_gain_ = 20.0
             MIN_ACCEL = 22.0
-            acceleration_tmp = speed_proportional_gain_ * (u[0] - 2/3.6 - current_longitudinal_vel)
+            acceleration_tmp = speed_proportional_gain_ * (u[0] - current_longitudinal_vel)
             cmd.longitudinal.acceleration = max(MIN_ACCEL, min(acceleration_tmp, MAX_ACCEL))                    
         
         self.pub_cmd_.publish(cmd)
