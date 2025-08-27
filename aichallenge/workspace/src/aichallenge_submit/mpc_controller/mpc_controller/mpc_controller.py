@@ -85,7 +85,6 @@ class MPCController(Node):
         map_occupied_thresh = self.get_parameter('map_occupied_thresh').get_parameter_value().double_value
         N = self.get_parameter('N').get_parameter_value().integer_value
         Ts = self.get_parameter('Ts').get_parameter_value().double_value
-        steer_gain = self.get_parameter('steer_gain').get_parameter_value().double_value
         Q1 = self.get_parameter('Q1').get_parameter_value().double_value
         Q2 = self.get_parameter('Q2').get_parameter_value().double_value
         Q3 = self.get_parameter('Q3').get_parameter_value().double_value
@@ -94,7 +93,7 @@ class MPCController(Node):
         QN1 = self.get_parameter('QN1').get_parameter_value().double_value
         QN2 = self.get_parameter('QN2').get_parameter_value().double_value
         QN3 = self.get_parameter('QN3').get_parameter_value().double_value
-        self.steer_gain = steer_gain
+        self.steer_gain = self.get_parameter('steer_gain').get_parameter_value().double_value
         
         map = Map(file_path=map_file, origin=map_origin, resolution=map_resolution, threshold_occupied=map_occupied_thresh)
         
@@ -196,7 +195,7 @@ class MPCController(Node):
         
         section_idx = self.get_idx(self.car.temporal_state.x, self.car.temporal_state.y)
         new_R1 = 0.0
-        self.mpc.N = self.get_parameter('N').get_parameter_value().integer_value
+        self.steer_gain = self.get_parameter('steer_gain').get_parameter_value().double_value
         if section_idx < 25: # 第2コーナー手前まで
             new_Q1, new_Q2, new_Q3 = self.get_parameter('Q1').get_parameter_value().double_value, self.get_parameter('Q2').get_parameter_value().double_value, 0.8
             new_QN1, new_QN2, new_QN3 = self.get_parameter('QN1').get_parameter_value().double_value, self.get_parameter('QN2').get_parameter_value().double_value, 1.2
@@ -206,9 +205,9 @@ class MPCController(Node):
             new_QN1, new_QN2, new_QN3 = self.get_parameter('QN1').get_parameter_value().double_value, self.get_parameter('QN2').get_parameter_value().double_value, self.get_parameter('QN3').get_parameter_value().double_value
             new_R2 = self.get_parameter('R2').get_parameter_value().double_value
         elif section_idx < 48: #第3コーナー手前
-            new_Q1, new_Q2, new_Q3 = self.get_parameter('Q1').get_parameter_value().double_value, self.get_parameter('Q2').get_parameter_value().double_value, 1.5
-            new_QN1, new_QN2, new_QN3 = self.get_parameter('QN1').get_parameter_value().double_value,  self.get_parameter('QN2').get_parameter_value().double_value, 1.2
-            new_R2 = 1.3
+            new_Q1, new_Q2, new_Q3 = self.get_parameter('Q1').get_parameter_value().double_value, self.get_parameter('Q2').get_parameter_value().double_value, 2.0
+            new_QN1, new_QN2, new_QN3 = self.get_parameter('QN1').get_parameter_value().double_value,  self.get_parameter('QN2').get_parameter_value().double_value, 2.0
+            new_R2 = 1.5
         elif section_idx < 64: #第6コーナー手前
             new_Q1, new_Q2, new_Q3 = self.get_parameter('Q1').get_parameter_value().double_value, self.get_parameter('Q2').get_parameter_value().double_value, self.get_parameter('Q3').get_parameter_value().double_value
             new_QN1, new_QN2, new_QN3 = self.get_parameter('QN1').get_parameter_value().double_value, self.get_parameter('QN2').get_parameter_value().double_value, self.get_parameter('QN3').get_parameter_value().double_value
@@ -250,7 +249,7 @@ class MPCController(Node):
         cmd.lateral.steering_tire_angle = u[1]
         # calc longitudinal speed and acceleration
         MAX_ACCEL = 120.0
-        MIN_ACCEL = 0.0
+        MIN_ACCEL = 0.3
         if(current_longitudinal_vel >= 32.4/3.6):
             speed_proportional_gain_ = 2.0
             acceleration_tmp = speed_proportional_gain_ * (u[0] - 2/3.6 - current_longitudinal_vel)
