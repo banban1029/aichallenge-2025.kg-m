@@ -131,7 +131,7 @@
   </group>
 
   <!-- Pure Pursuit -->
-  <let name="steering_tire_angle_gain_var" value="1.50" if="$(var simulation)"/>
+  <let name="steering_tire_angle_gain_var" value="1.70" if="$(var simulation)"/>
   <let name="steering_tire_angle_gain_var" value="1.639" unless="$(var simulation)"/>
 
   <node pkg="simple_pure_pursuit" exec="simple_pure_pursuit" name="simple_pure_pursuit_node" output="screen">
@@ -139,7 +139,7 @@
     <param name="external_target_vel" value="10.0"/>
     <param name="lookahead_gain" value="0.5"/>
     <param name="lookahead_min_distance" value="3.5"/>
-    <param name="speed_proportional_gain" value="1.0"/>
+    <param name="speed_proportional_gain" value="2.0"/>
     <param name="steering_tire_angle_gain" value="$(var steering_tire_angle_gain_var)"/>
 
     <remap from="input/kinematics" to="/localization/kinematic_state"/>
@@ -159,17 +159,17 @@
     <param name="map_origin_y" value="43116.40095341299" />
     <param name="map_resolution" value="0.1" />
     <param name="map_occupied_thresh" value="165.75" />
-    <param name="N" value="20" />
+    <param name="N" value="15" />
     <param name="Ts" value="0.05" />
     <param name="steer_gain" value="1.5" />
     <param name="Q1" value="0.168" />
     <param name="Q2" value="0.4" />
-    <param name="Q3" value="0.5" />
+    <param name="Q3" value="2.5" />
     <param name="R1" value="0.0" />
-    <param name="R2" value="1.5" />
+    <param name="R2" value="2.5" />
     <param name="QN1" value="0.4" />
-    <param name="QN2" value="0.4" />
-    <param name="QN3" value="1.1" />
+    <param name="QN2" value="0.5" />
+    <param name="QN3" value="2.1" />
     <remap from="/control/command/control_cmd" to="/control/mpc/control_cmd" />
     <remap from="/awsim/control_cmd" to="/control/mpc/awsim_cmd" />
     <remap from="/control/command/actuation_cmd" to="/control/mpc/actuation_cmd" />

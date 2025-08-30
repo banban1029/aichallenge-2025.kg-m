@@ -16,6 +16,7 @@
 #include <autoware_auto_planning_msgs/msg/trajectory.hpp>
 #include <geometry_msgs/msg/pose.hpp>
 #include <geometry_msgs/msg/quaternion.hpp>
+#include <std_msgs/msg/bool.hpp>
 
 #include <fstream>
 #include <string>
@@ -32,6 +33,8 @@ public:
   {
     const auto rb_qos = rclcpp::QoS(rclcpp::KeepLast(1)).durability_volatile().best_effort();
     pub_ = this->create_publisher<Trajectory>("trajectory", rb_qos);
+    sub_ = this->create_subscription<std_msgs::msg::Bool>("/control/pitin_flg", 1, std::bind(&CSVToTrajectory::pitinFlgCallback, this, std::placeholders::_1));
+
 
     declare_parameter("csv_path", "");
     z_= declare_parameter<float>("z");
@@ -56,6 +59,14 @@ public:
   }
 
 private:
+  void pitinFlgCallback(const std_msgs::msg::Bool::SharedPtr msg)
+  {
+    if (!msg->data) {
+      RCLCPP_INFO(get_logger(), "Received 'pitin_flg' as false. Shutting down node.");
+      rclcpp::shutdown();
+    }
+  }
+  
   bool loadCSVTrajectory(const std::string & csv_path)
   {
     std::ifstream file(csv_path);
@@ -118,6 +129,7 @@ private:
   }
   
   rclcpp::Publisher<Trajectory>::SharedPtr pub_;
+  rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr sub_;
   rclcpp::TimerBase::SharedPtr timer_;
   Trajectory csv_trajectory_;
   float z_;

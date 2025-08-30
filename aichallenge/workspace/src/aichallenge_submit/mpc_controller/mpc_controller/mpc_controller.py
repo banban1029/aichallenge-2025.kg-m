@@ -16,7 +16,8 @@ from mpc_controller.map import Map
 from mpc_controller.reference_path import ReferencePath
 from mpc_controller.spatial_bicycle_models import BicycleModel
 from mpc_controller.MPC import MPC
-
+import time
+from std_msgs.msg import Float64
 
 class MPCController(Node):
     def __init__(self):
@@ -52,6 +53,7 @@ class MPCController(Node):
         self.pub_cmd_ = self.create_publisher(AckermannControlCommand, '/control/command/control_cmd', 1)
         self.pub_cmd_direct_ = self.create_publisher(AckermannControlCommand, '/awsim/control_cmd', 1)
         self.pub_cmd_act_ = self.create_publisher(AckermannControlCommand, '/control/command/actuation_cmd', 1)
+        self.pub_param = self.create_publisher(Float64, '/control/param', 1)
         self.sub_kinematics_ = self.create_subscription(
             Odometry, '/localization/kinematic_state', self.kinematics_callback, qos_kinematic_state)
         #self.sub_trajectory_ = self.create_subscription(
@@ -117,7 +119,7 @@ class MPCController(Node):
         Q = sparse.diags([Q1, Q2, Q3])
         R = sparse.diags([R1, R2])
         QN = sparse.diags([QN1, QN2, QN3])
-        v_max = 10.0
+        v_max = 36.0/3.6
         delta_max = 0.66
         #ay_max = 4.0
         ay_max = 100000.0  # m/s^2  # より高い横Gを許容
@@ -170,6 +172,7 @@ class MPCController(Node):
         self.kinematics_callback_counter += 1
         if self.kinematics_callback_counter % 2 != 0:
             return
+        start_time = time.time()
         if self.car is None or self.mpc is None:
             print("self.car is None or self.mpc is None")
             return
@@ -190,36 +193,60 @@ class MPCController(Node):
         self.car.temporal_state.psi = yaw 
         
         #current_wp_index = self.mpc.model.wp_id
-        current_longitudinal_vel = msg.twist.twist.linear.x - 2.0/3.6
+        current_longitudinal_vel = msg.twist.twist.linear.x - 0.56
         speed_threshold_ms = 28.0 / 3.6
         
         section_idx = self.get_idx(self.car.temporal_state.x, self.car.temporal_state.y)
         new_R1 = 0.0
         self.steer_gain = self.get_parameter('steer_gain').get_parameter_value().double_value
-        if section_idx < 25: # 第2コーナー手前まで
-            new_Q1, new_Q2, new_Q3 = self.get_parameter('Q1').get_parameter_value().double_value, self.get_parameter('Q2').get_parameter_value().double_value, 0.8
-            new_QN1, new_QN2, new_QN3 = self.get_parameter('QN1').get_parameter_value().double_value, self.get_parameter('QN2').get_parameter_value().double_value, 1.2
-            new_R2 = 1.3
+        if section_idx < 25: # ホームストレート〜第2コーナー手前まで
+            new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 1.0
+            new_QN1, new_QN2, new_QN3 = 1.0, 0.2, 2.0
+            new_R2 = 1.0
         elif section_idx < 37: #第2コーナー終わり
-            new_Q1, new_Q2, new_Q3 = self.get_parameter('Q1').get_parameter_value().double_value, self.get_parameter('Q2').get_parameter_value().double_value, self.get_parameter('Q3').get_parameter_value().double_value
-            new_QN1, new_QN2, new_QN3 = self.get_parameter('QN1').get_parameter_value().double_value, self.get_parameter('QN2').get_parameter_value().double_value, self.get_parameter('QN3').get_parameter_value().double_value
-            new_R2 = self.get_parameter('R2').get_parameter_value().double_value
-        elif section_idx < 48: #第3コーナー手前
-            new_Q1, new_Q2, new_Q3 = self.get_parameter('Q1').get_parameter_value().double_value, self.get_parameter('Q2').get_parameter_value().double_value, 2.0
-            new_QN1, new_QN2, new_QN3 = self.get_parameter('QN1').get_parameter_value().double_value,  self.get_parameter('QN2').get_parameter_value().double_value, 2.0
-            new_R2 = 1.5
-        elif section_idx < 64: #第6コーナー手前
-            new_Q1, new_Q2, new_Q3 = self.get_parameter('Q1').get_parameter_value().double_value, self.get_parameter('Q2').get_parameter_value().double_value, self.get_parameter('Q3').get_parameter_value().double_value
-            new_QN1, new_QN2, new_QN3 = self.get_parameter('QN1').get_parameter_value().double_value, self.get_parameter('QN2').get_parameter_value().double_value, self.get_parameter('QN3').get_parameter_value().double_value
-            new_R2 = self.get_parameter('R2').get_parameter_value().double_value
-        elif section_idx < 91: #高速コーナー手前
-            new_Q1, new_Q2, new_Q3 = self.get_parameter('Q1').get_parameter_value().double_value, self.get_parameter('Q2').get_parameter_value().double_value, self.get_parameter('Q3').get_parameter_value().double_value
-            new_QN1, new_QN2, new_QN3 = self.get_parameter('QN1').get_parameter_value().double_value, self.get_parameter('QN2').get_parameter_value().double_value, self.get_parameter('QN3').get_parameter_value().double_value
-            new_R2 = self.get_parameter('R2').get_parameter_value().double_value
+            new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 1.0
+            new_QN1, new_QN2, new_QN3 = 2.0, 0.2, 2.0
+            new_R2 = 1.0
+            self.steer_gain = 1.3
+        elif section_idx < 47: #ストレート〜第3コーナー手前
+            new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 1.0
+            new_QN1, new_QN2, new_QN3 = 1.0, 0.2, 2.0
+            new_R2 = 1.0
+            self.steer_gain = 1.3
+        elif section_idx < 53: #第3コーナー
+            new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 1.0
+            new_QN1, new_QN2, new_QN3 = 0.1, 0.8, 2.0
+            new_R2 = 1.0
+            self.steer_gain = 1.3
+        elif section_idx < 60: #第4,5コーナー
+            new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 1.0
+            new_QN1, new_QN2, new_QN3 = 1.0, 0.2, 1.0
+            new_R2 = 1.0
+            self.steer_gain = 1.6
+        elif section_idx < 67: #第6コーナー手前
+            new_Q1, new_Q2, new_Q3 = 0.168, 0.1, 1.5
+            new_QN1, new_QN2, new_QN3 = 2.0, 0.2, 2.0
+            new_R2 = 0.5
+            self.steer_gain = 1.5
+        elif section_idx < 75: #第7コーナー手前
+            new_Q1, new_Q2, new_Q3 = 0.2, 0.3, 1.5
+            new_QN1, new_QN2, new_QN3 = 2.0, 0.2, 2.0
+            new_R2 = 0.5
+            self.steer_gain = 1.5
+        elif section_idx < 86: #第8コーナー手前
+            new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 1.0
+            new_QN1, new_QN2, new_QN3 = 0.4, 0.2, 2.0
+            new_R2 = 1.0
+            self.steer_gain = 1.7
+        elif section_idx < 92: #高速コーナー手前
+            new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 1.0
+            new_QN1, new_QN2, new_QN3 = 1.0, 0.2, 1.0
+            new_R2 = 1.0
         else: #高速コーナー〜ホームストレート
-            new_Q1, new_Q2, new_Q3 = self.get_parameter('Q1').get_parameter_value().double_value, self.get_parameter('Q2').get_parameter_value().double_value, 1.0
-            new_QN1, new_QN2, new_QN3 = self.get_parameter('QN1').get_parameter_value().double_value, self.get_parameter('QN2').get_parameter_value().double_value, 1.1
-            new_R2 = self.get_parameter('R2').get_parameter_value().double_value
+            new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 1.0
+            new_QN1, new_QN2, new_QN3 = 0.1, 0.4, 2.0
+            new_R2 = 1.0
+            self.steer_gain = 1.5
         # 車速が遅い場合、Q3とQN3の値を下げておく。
         if current_longitudinal_vel <= speed_threshold_ms:
             new_Q1 = self.get_parameter('Q1').get_parameter_value().double_value
@@ -250,12 +277,16 @@ class MPCController(Node):
         # calc longitudinal speed and acceleration
         MAX_ACCEL = 120.0
         MIN_ACCEL = 0.3
-        if(current_longitudinal_vel >= 32.4/3.6):
+        if(current_longitudinal_vel >= 32.5/3.6):
             speed_proportional_gain_ = 2.0
-            acceleration_tmp = speed_proportional_gain_ * (u[0] - 2/3.6 - current_longitudinal_vel)
+            if(37 <= section_idx <= 42):
+                speed_proportional_gain_ = 10.0
+            acceleration_tmp = speed_proportional_gain_ * (u[0] - 0.56 - current_longitudinal_vel)
             cmd.longitudinal.acceleration = max(MIN_ACCEL, min(acceleration_tmp, MAX_ACCEL))
         else:
             speed_proportional_gain_ = 20.0
+            if(37 <= section_idx <= 42):
+                speed_proportional_gain_ = 30.0
             MIN_ACCEL = 22.0
             acceleration_tmp = speed_proportional_gain_ * (u[0] - current_longitudinal_vel)
             cmd.longitudinal.acceleration = max(MIN_ACCEL, min(acceleration_tmp, MAX_ACCEL))                    
@@ -263,6 +294,14 @@ class MPCController(Node):
         self.pub_cmd_.publish(cmd)
         self.pub_cmd_direct_.publish(cmd)
         self.pub_cmd_act_.publish(cmd)
+        msg = Float64()
+        msg.data = new_QN1
+        self.pub_param.publish(msg)
+        
+        end_time = time.time()
+        elapsed_time = (end_time - start_time) * 1000 # Convert to milliseconds
+        self.get_logger().info(f"kinematics_callback execution time: {elapsed_time:.4f} ms")
+
         
     def trajectory_callback(self, msg: Trajectory):
         pass

@@ -34,6 +34,8 @@ SimplePurePursuit::SimplePurePursuit()
     "input/kinematics", bv_qos, [this](const Odometry::SharedPtr msg) { odometry_ = msg; });
   sub_trajectory_ = create_subscription<Trajectory>(
     "input/trajectory", bv_qos, [this](const Trajectory::SharedPtr msg) { trajectory_ = msg; });
+  sub_pitin_flg_ = create_subscription<Bool>(
+    "/control/pitin_flg", rclcpp::QoS(1), [this](const Bool::SharedPtr msg) { pitin_flg_ = msg->data; });
 
   using namespace std::literals::chrono_literals;
   timer_ =
@@ -56,6 +58,13 @@ void SimplePurePursuit::onTimer()
 {
   // check data
   if (!subscribeMessageAvailable()) {
+    return;
+  }
+
+  if (!pitin_flg_) {
+    RCLCPP_INFO_THROTTLE(
+      get_logger(), *get_clock(), 1000 /*ms*/, "pitin_flg is false. Publishing zero command.");
+    rclcpp::shutdown();
     return;
   }
 
