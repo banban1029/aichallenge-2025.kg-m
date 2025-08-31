@@ -45,7 +45,7 @@
 
     # -- vehicle model --
     vehicle_model_type: "dynamics" # vehicle model type for mpc prediction. option is kinematics, kinematics_no_delay, and dynamics
-    input_delay: 0.28 # steering input delay time for delay compensation
+    input_delay: 0.27 # steering input delay time for delay compensation
     vehicle_model_steer_tau: 0.01 # steering dynamics time constant (1d approximation) [s]
     steer_rate_lim_dps: 600.0 # steering angle rate limit [deg/s]
     acceleration_limit: 7.0 # acceleration limit for trajectory velocity modification [m/ss]
@@ -77,5 +77,5 @@
     vehicle.mass_fr: 1.0
     vehicle.mass_rl: 1.0
     vehicle.mass_rr: 1.0
-    vehicle.cf: 85.0
-    vehicle.cr: 85.0
+    vehicle.cf: 82.0
+    vehicle.cr: 82.0
