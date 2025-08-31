@@ -152,7 +152,7 @@
   <node pkg="mpc_controller" exec="mpc_controller_node" name="mpc_controller" output="screen">
     <param name="wheel_base" value="1.087" />
     <param name="map_file_path" value="$(find-pkg-share mpc_controller)/maps/occupancy_grid_map.pgm" />
-    <param name="raceline_file_path" value="$(find-pkg-share mpc_controller)/maps/raceline_manual_20250726.csv" />
+    <param name="raceline_file_path" value="$(find-pkg-share mpc_controller)/maps/raceline_manual_20250831.csv" />
     <param name="sectionline_file_path" value="$(find-pkg-share mpc_controller)/maps/raceline_awsim_30km.csv" />
     
     <param name="map_origin_x" value="89608.39300133282" />
