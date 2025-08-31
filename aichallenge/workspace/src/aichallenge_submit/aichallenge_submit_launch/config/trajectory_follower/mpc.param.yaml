@@ -22,22 +22,22 @@
     mpc_weight_lat_error: 0.7 # lateral error weight in matrix Q
     mpc_weight_heading_error: 1.0 # heading error weight in matrix Q
     mpc_weight_heading_error_squared_vel: 0.0 # heading error * velocity weight in matrix Q
-    mpc_weight_steering_input: 50.0 # steering error weight in matrix R
+    mpc_weight_steering_input: 25.0 # steering error weight in matrix R
     mpc_weight_steering_input_squared_vel: 0.0 # steering error * velocity weight in matrix R
     mpc_weight_lat_jerk: 0.0 # lateral jerk weight in matrix R
-    mpc_weight_steer_rate: 0.0 # steering rate weight in matrix R
+    mpc_weight_steer_rate: 0.03 # steering rate weight in matrix R
     mpc_weight_steer_acc: 0.0 # steering angular acceleration weight in matrix R
-    mpc_low_curvature_weight_lat_error: 0.0 # lateral error weight in matrix Q in low curvature point
-    mpc_low_curvature_weight_heading_error: 0.0 # heading error weight in matrix Q in low curvature point
+    mpc_low_curvature_weight_lat_error: 0.7 # lateral error weight in matrix Q in low curvature point
+    mpc_low_curvature_weight_heading_error: 1.0 # heading error weight in matrix Q in low curvature point
     mpc_low_curvature_weight_heading_error_squared_vel: 0.0 # heading error * velocity weight in matrix Q in low curvature point
-    mpc_low_curvature_weight_steering_input: 0.0 # steering error weight in matrix R in low curvature point
+    mpc_low_curvature_weight_steering_input: 100.0 # steering error weight in matrix R in low curvature point
     mpc_low_curvature_weight_steering_input_squared_vel: 0.0 # steering error * velocity weight in matrix R in low curvature point
     mpc_low_curvature_weight_lat_jerk: 0.0 # lateral jerk weight in matrix R in low curvature point
     mpc_low_curvature_weight_steer_rate: 0.0 # steering rate weight in matrix R in low curvature point
     mpc_low_curvature_weight_steer_acc: 0.0 # steering angular acceleration weight in matrix R in low curvature point
-    mpc_low_curvature_thresh_curvature: 0.0 # threshold of curvature to use "low_curvature" parameter (recommend: 0.01~0.03)
-    mpc_weight_terminal_lat_error: 1.0 # terminal lateral error weight in matrix Q to improve mpc stability
-    mpc_weight_terminal_heading_error: 0.1 # terminal heading error weight in matrix Q to improve mpc stability
+    mpc_low_curvature_thresh_curvature: 0.00 # threshold of curvature to use "low_curvature" parameter (recommend: 0.01~0.03)
+    mpc_weight_terminal_lat_error: 0.0 # terminal lateral error weight in matrix Q to improve mpc stability
+    mpc_weight_terminal_heading_error: 0.0 # terminal heading error weight in matrix Q to improve mpc stability
     mpc_zero_ff_steer_deg: 0.5 # threshold that feed-forward angle becomes zero
     mpc_acceleration_limit: 3.2 # limit on the vehicle's acceleration
     mpc_velocity_time_constant: 0.3 # time constant used for velocity smoothing
@@ -45,7 +45,7 @@
 
     # -- vehicle model --
     vehicle_model_type: "dynamics" # vehicle model type for mpc prediction. option is kinematics, kinematics_no_delay, and dynamics
-    input_delay: 0.230 # steering input delay time for delay compensation
+    input_delay: 0.28 # steering input delay time for delay compensation
     vehicle_model_steer_tau: 0.01 # steering dynamics time constant (1d approximation) [s]
     steer_rate_lim_dps: 600.0 # steering angle rate limit [deg/s]
     acceleration_limit: 7.0 # acceleration limit for trajectory velocity modification [m/ss]
@@ -77,5 +77,5 @@
     vehicle.mass_fr: 1.0
     vehicle.mass_rl: 1.0
     vehicle.mass_rr: 1.0
-    vehicle.cf: 90.0
-    vehicle.cr: 90.0
+    vehicle.cf: 85.0
+    vehicle.cr: 85.0
