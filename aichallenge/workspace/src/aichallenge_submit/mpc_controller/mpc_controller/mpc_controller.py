@@ -551,6 +551,9 @@ class MPCController(Node):
         MIN_ACCEL = 0.3
         if(current_longitudinal_vel >= 32.5/3.6):
             speed_proportional_gain_ = 2.0
+            if(37 <= section_idx <= 42):
+                if(current_longitudinal_vel < 34.0/3.6):
+                    speed_proportional_gain_ = 10.0
             acceleration_tmp = speed_proportional_gain_ * (u[0] - 0.56 - current_longitudinal_vel)
             cmd.longitudinal.acceleration = max(MIN_ACCEL, min(acceleration_tmp, MAX_ACCEL))
         else:
