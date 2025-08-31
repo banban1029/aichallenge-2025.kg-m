@@ -495,7 +495,7 @@ class MPCController(Node):
             new_QN1, new_QN2, new_QN3 = 0.4, 0.2, 2.0
             new_R2 = 1.0
             self.steer_gain = 1.7
-        elif section_idx < 92: #高速コーナー手前
+        elif section_idx < 91: #高速コーナー手前
             new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 1.0
             new_QN1, new_QN2, new_QN3 = 1.0, 0.2, 1.0
             new_R2 = 1.0
