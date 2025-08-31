@@ -53,7 +53,7 @@ class MPCController(Node):
         self.pub_cmd_ = self.create_publisher(AckermannControlCommand, '/control/command/control_cmd', 1)
         self.pub_cmd_direct_ = self.create_publisher(AckermannControlCommand, '/awsim/control_cmd', 1)
         self.pub_cmd_act_ = self.create_publisher(AckermannControlCommand, '/control/command/actuation_cmd', 1)
-        self.pub_param = self.create_publisher(Float64, '/control/param', 1)
+        #self.pub_param = self.create_publisher(Float64, '/control/param', 1)
         self.sub_kinematics_ = self.create_subscription(
             Odometry, '/localization/kinematic_state', self.kinematics_callback, qos_kinematic_state)
         #self.sub_trajectory_ = self.create_subscription(
@@ -172,7 +172,7 @@ class MPCController(Node):
         self.kinematics_callback_counter += 1
         if self.kinematics_callback_counter % 2 != 0:
             return
-        start_time = time.time()
+        #start_time = time.time()
         if self.car is None or self.mpc is None:
             print("self.car is None or self.mpc is None")
             return
@@ -225,12 +225,12 @@ class MPCController(Node):
             #self.steer_gain = 1.5
             #↑コーナー後にブレる
             self.steer_gain = 1.3            
-        elif section_idx < 53: #第3コーナー
+        elif section_idx < 54: #第3コーナー
             new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 2.0
             new_QN1, new_QN2, new_QN3 = 0.8, 0.8, 2.0
             new_R2 = 1.0
             self.steer_gain = 1.5
-        elif section_idx < 57: #第4コーナー★★ # ラインに合わせるパラメータ。
+        elif section_idx < 58: #第4コーナー★★ # ラインに合わせるパラメータ。
             #new_Q1, new_Q2, new_Q3 = 0.1, 0.1, 2.0
             #new_QN1, new_QN2, new_QN3 = 0.4, 0.4, 2.5
             #↑５コーナーでじゃっかん膨らむ
@@ -254,6 +254,17 @@ class MPCController(Node):
             #↑４コーナーで接触
             new_Q1, new_Q2, new_Q3 = 0.1, 0.1, 2.0
             new_QN1, new_QN2, new_QN3 = 0.2, 0.2, 2.5
+            #↑ショートカットさせたい
+            new_Q1, new_Q2, new_Q3 = 0.1, 0.1, 2.0
+            new_QN1, new_QN2, new_QN3 = 0.9, 0.9, 2.5
+            #↑ショートカットしてない、もう少し滑らかにしたい
+            self.steer_gain = 1.4
+            #↑ショートカットしてない、もう少し滑らかにしたい
+            self.steer_gain = 1.6
+            #↑あまり変わらない
+            new_Q1, new_Q2, new_Q3 = 0.05, 0.05, 2.0
+            new_QN1, new_QN2, new_QN3 = 0.1, 0.1, 2.5
+            self.steer_gain = 1.5
             
         elif section_idx < 62: #第5コーナー
             #new_Q1, new_Q2, new_Q3 = 0.1, 0.1, 2.0
@@ -272,7 +283,19 @@ class MPCController(Node):
             self.steer_gain = 1.2
             # ↑コーナー超えた後にお釣りをもらってしまう
             self.steer_gain = 1.3
-        elif section_idx < 67: #第6コーナー手前★
+            # ↑コーナー超えた後にお釣りをもらってしまう
+            self.steer_gain = 1.4
+            #↑次のコーナーでぶつかるのでライントレース側にふる
+            new_Q1, new_Q2, new_Q3 = 0.05, 0.05, 2.0
+            new_QN1, new_QN2, new_QN3 = 0.1, 0.1, 2.5
+            #↑６コーナーでぶつかる
+            new_Q1, new_Q2, new_Q3 = 0.1, 0.1, 2.0
+            new_QN1, new_QN2, new_QN3 = 0.4, 0.4, 2.5
+            # ときどきぶつかる
+            new_Q1, new_Q2, new_Q3 = 0.1, 0.1, 2.0
+            new_QN1, new_QN2, new_QN3 = 0.1, 0.1, 2.5
+            self.steer_gain = 1.5
+        elif section_idx < 64: #第6コーナー手前★
             new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 2.0
             new_QN1, new_QN2, new_QN3 = 0.4, 0.4, 2.0            
             new_R2 = 1.0
@@ -301,12 +324,23 @@ class MPCController(Node):
             # ↑ぶつかる
             new_R2 = 0.1
             # ↑ぶつかる
+            new_R2 = 2.5
+            self.steer_gain = 1.2
+            # ↑ぶつかるので戻す
+            new_R2 = 0.1
+            self.steer_gain = 1.5
             
         elif section_idx < 75: #第7コーナー手前★★
             #new_Q1, new_Q2, new_Q3 = 0.1, 0.1, 2.0
             #new_QN1, new_QN2, new_QN3 = 0.4, 0.4, 2.5
             #new_R2 = 2.5
             # ↑右に寄ってしまう
+            new_Q1, new_Q2, new_Q3 = 0.1, 0.1, 2.0
+            new_QN1, new_QN2, new_QN3 = 0.9, 0.9, 2.5
+            #↑ふくらみすぎ
+            new_Q1, new_Q2, new_Q3 = 0.05, 0.05, 2.0
+            new_QN1, new_QN2, new_QN3 = 0.1, 0.1, 2.5
+            # ↑あまりかわらないので戻す
             new_Q1, new_Q2, new_Q3 = 0.1, 0.1, 2.0
             new_QN1, new_QN2, new_QN3 = 0.9, 0.9, 2.5
             new_R2 = 2.5
@@ -334,12 +368,12 @@ class MPCController(Node):
             new_QN1, new_QN2, new_QN3 = 0.01, 0.01, 2.5
             new_R2 = 2.5
             self.steer_gain = 1.4
-        elif section_idx < 92: #高速コーナー手前★★★
+        elif section_idx < 93: #高速コーナー手前★★★
             new_Q1, new_Q2, new_Q3 = 0.168, 0.8, 2.5
             new_QN1, new_QN2, new_QN3 = 0.01, 0.01, 2.0
             new_R2 = 1.5
             self.steer_gain = 1.5
-        else: #高速コーナー〜ホームストレート★ステア挙動を極力抑える
+        elif section_idx < 108: #高速コーナー左コーナー
             new_Q1, new_Q2, new_Q3 = 0.2, 0.2, 2.0
             new_QN1, new_QN2, new_QN3 = 0.4, 0.4, 2.5
             #new_R2 = 2.5
@@ -350,6 +384,61 @@ class MPCController(Node):
             #↑まだ余裕がある。速度が下がる。
             #self.steer_gain = 1.1
             #↑強引すぎる動き。速度が下がる。
+            new_QN1, new_QN2, new_QN3 = 0.4, 0.4, 3.5
+            #↑強引すぎる動き。速度が下がる。
+            new_Q1, new_Q2, new_Q3 = 0.1, 0.1, 2.0
+            new_QN1, new_QN2, new_QN3 = 0.9, 0.9, 2.5
+            #↑ショートカット
+            new_Q1, new_Q2, new_Q3 = 0.1, 0.1, 2.0
+            new_QN1, new_QN2, new_QN3 = 0.2, 0.2, 2.5
+            #↑ショートカット
+            new_Q1, new_Q2, new_Q3 = 0.1, 0.1, 2.0
+            new_QN1, new_QN2, new_QN3 = 0.1, 0.1, 2.5
+            #↑ショートカット
+            #new_Q1, new_Q2, new_Q3 = 0.15, 0.2, 2.0
+            #new_QN1, new_QN2, new_QN3 = 0.1, 0.1, 2.5
+            #new_R2 = 2.0
+            #↑ショートカット
+            new_Q1, new_Q2, new_Q3 = 0.2, 0.2, 2.0
+            new_QN1, new_QN2, new_QN3 = 0.1, 0.1, 2.5
+            new_R2 = 2.5
+            self.steer_gain = 1.5
+            #↑元に戻す
+            self.steer_gain = 1.3
+            new_Q1, new_Q2, new_Q3 = 0.2, 0.2, 2.0
+            new_QN1, new_QN2, new_QN3 = 0.4, 0.4, 3.5
+        else:#高速左コーナー〜ホームストレート
+            #new_Q1, new_Q2, new_Q3 = 0.1, 0.1, 2.5
+            #new_QN1, new_QN2, new_QN3 = 0.5, 0.5, 2.0
+            #↑ショートカット
+            #new_Q1, new_Q2, new_Q3 = 0.2, 0.2, 2.5
+            #new_QN1, new_QN2, new_QN3 = 0.5, 0.5, 2.0
+            new_R2 = 2.5
+            #self.steer_gain = 1.5
+            #↑ふらつきが大きい
+            new_Q1, new_Q2, new_Q3 = 0.1, 0.1, 2.5
+            new_QN1, new_QN2, new_QN3 = 0.1, 0.1, 2.0
+            self.steer_gain = 1.3
+            #↑ぶつかる
+            self.steer_gain = 1.4
+            #↑ぶつかる
+            self.steer_gain = 1.5
+            new_Q1, new_Q2, new_Q3 = 0.1, 0.1, 2.0
+            new_QN1, new_QN2, new_QN3 = 0.5, 0.5, 2.5
+            #↑あまり変わらない
+            new_Q1, new_Q2, new_Q3 = 0.05, 0.05, 2.0
+            new_QN1, new_QN2, new_QN3 = 0.1, 0.1, 2.5
+            #↑ぶつかる
+            new_Q1, new_Q2, new_Q3 = 0.01, 0.01, 2.0
+            new_QN1, new_QN2, new_QN3 = 0.1, 0.1, 2.5
+            self.steer_gain = 1.2
+            #↑ぶつかる
+            new_Q1, new_Q2, new_Q3 = 0.1, 0.1, 2.0
+            new_QN1, new_QN2, new_QN3 = 0.9, 0.9, 2.5
+            self.steer_gain = 1.5
+            #↑元に戻す
+            self.steer_gain = 1.3
+            new_Q1, new_Q2, new_Q3 = 0.2, 0.2, 2.0
             new_QN1, new_QN2, new_QN3 = 0.4, 0.4, 3.5
             
         # 車速が遅い場合、Q3とQN3の値を下げておく。
@@ -395,13 +484,13 @@ class MPCController(Node):
         self.pub_cmd_.publish(cmd)
         self.pub_cmd_direct_.publish(cmd)
         self.pub_cmd_act_.publish(cmd)
-        msg = Float64()
-        msg.data = new_QN1
-        self.pub_param.publish(msg)
+        #msg = Float64()
+        #msg.data = new_QN1
+        #self.pub_param.publish(msg)
         
-        end_time = time.time()
-        elapsed_time = (end_time - start_time) * 1000 # Convert to milliseconds
-        self.get_logger().info(f"kinematics_callback execution time: {elapsed_time:.4f} ms")
+        #end_time = time.time()
+        #elapsed_time = (end_time - start_time) * 1000 # Convert to milliseconds
+        #self.get_logger().info(f"kinematics_callback execution time: {elapsed_time:.4f} ms")
 
         
     def trajectory_callback(self, msg: Trajectory):
