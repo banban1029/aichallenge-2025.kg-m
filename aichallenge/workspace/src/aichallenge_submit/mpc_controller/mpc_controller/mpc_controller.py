@@ -442,10 +442,20 @@ class MPCController(Node):
             new_Q1, new_Q2, new_Q3 = 0.2, 0.2, 2.0
             new_QN1, new_QN2, new_QN3 = 0.4, 0.4, 3.5
         """
-        if section_idx < 25: # ホームストレート〜第2コーナー手前まで
+        if section_idx < 11: # ホームストレート
+            new_Q1, new_Q2, new_Q3 = 0.01, 0.01, 1.0
+            new_QN1, new_QN2, new_QN3 = 1.0, 1.0, 2.0
+            new_R2 = 2.5
+            self.steer_gain = 1.3
+        if section_idx < 18: # 1コーナー
+            new_Q1, new_Q2, new_Q3 = 0.168, 0.2, 1.0
+            new_QN1, new_QN2, new_QN3 = 0.9, 0.9, 2.0
+            new_R2 = 1.0
+        if section_idx < 25: # 〜第2コーナー手前まで
             new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 1.0
             new_QN1, new_QN2, new_QN3 = 1.0, 0.2, 2.0
-            new_R2 = 1.0
+            new_R2 = 2.5
+            self.steer_gain = 1.3
         elif section_idx < 37: #第2コーナー終わり
             new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 1.0
             new_QN1, new_QN2, new_QN3 = 2.0, 0.2, 2.0
@@ -513,12 +523,27 @@ class MPCController(Node):
             new_QN1, new_QN2, new_QN3 = 0.9, 0.9, 2.5
             new_R2 = 1.5
             self.steer_gain = 1.5
-
-        else: #高速コーナー〜ホームストレート
+        elif section_idx < 92: #早く切り返さないように間を置く
+            new_Q1, new_Q2, new_Q3 = 0.1, 0.2, 2.0
+            new_QN1, new_QN2, new_QN3 = 0.9, 0.9, 2.5
+            new_R2 = 1.5
+            self.steer_gain = 1.3
+        elif section_idx < 112: #高速コーナー
             new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 1.0
             new_QN1, new_QN2, new_QN3 = 0.1, 0.4, 2.0
             new_R2 = 1.0
             self.steer_gain = 1.5
+        elif section_idx < 115: #高速コーナー出口
+            new_Q1, new_Q2, new_Q3 = 0.1, 0.1, 1.0
+            new_QN1, new_QN2, new_QN3 = 0.9, 0.9, 2.5
+            new_R2 = 2.5
+            self.steer_gain = 1.3
+        else: #ホームストレート入口
+            new_Q1, new_Q2, new_Q3 = 0.01, 0.01, 1.0
+            new_QN1, new_QN2, new_QN3 = 1.0, 1.0, 2.0
+            new_R2 = 2.5
+            self.steer_gain = 1.3
+
         # 車速が遅い場合、Q3とQN3の値を下げておく。
         if current_longitudinal_vel <= speed_threshold_ms:
             new_Q1 = self.get_parameter('Q1').get_parameter_value().double_value
