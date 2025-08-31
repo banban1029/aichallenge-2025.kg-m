@@ -11,6 +11,7 @@ find_package(rclcpp REQUIRED)
 find_package(autoware_auto_control_msgs REQUIRED)
 find_package(autoware_auto_vehicle_msgs REQUIRED)
 find_package(tier4_vehicle_msgs REQUIRED)
+find_package(ament_index_cpp REQUIRED)
 # uncomment the following section in order to fill in
 # further dependencies manually.
 # find_package(<dependency> REQUIRED)
@@ -24,6 +25,7 @@ ament_target_dependencies(steering_enhancer
   autoware_auto_control_msgs
   autoware_auto_vehicle_msgs
   tier4_vehicle_msgs
+  "ament_index_cpp"
 )
 
 install(TARGETS
