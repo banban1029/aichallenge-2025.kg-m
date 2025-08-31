@@ -199,6 +199,7 @@ class MPCController(Node):
         section_idx = self.get_idx(self.car.temporal_state.x, self.car.temporal_state.y)
         new_R1 = 0.0
         self.steer_gain = self.get_parameter('steer_gain').get_parameter_value().double_value
+        """
         if section_idx < 25: # ホームストレート〜第2コーナー手前まで★２コーナー後タコおどり抑制
             new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 2.0
             new_QN1, new_QN2, new_QN3 = 0.4, 0.4, 2.0
@@ -440,7 +441,84 @@ class MPCController(Node):
             self.steer_gain = 1.3
             new_Q1, new_Q2, new_Q3 = 0.2, 0.2, 2.0
             new_QN1, new_QN2, new_QN3 = 0.4, 0.4, 3.5
-            
+        """
+        if section_idx < 25: # ホームストレート〜第2コーナー手前まで
+            new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 1.0
+            new_QN1, new_QN2, new_QN3 = 1.0, 0.2, 2.0
+            new_R2 = 1.0
+        elif section_idx < 37: #第2コーナー終わり
+            new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 1.0
+            new_QN1, new_QN2, new_QN3 = 2.0, 0.2, 2.0
+            new_R2 = 1.0
+            self.steer_gain = 1.3
+        elif section_idx < 47: #ストレート〜第3コーナー手前
+            new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 1.0
+            new_QN1, new_QN2, new_QN3 = 1.0, 0.2, 2.0
+            new_R2 = 1.0
+            self.steer_gain = 1.3
+        elif section_idx < 49: #第3コーナー途中
+            new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 1.0
+            new_QN1, new_QN2, new_QN3 = 0.1, 0.8, 2.0
+            new_R2 = 1.0
+            self.steer_gain = 1.3
+            # 一気にステアを切りたい
+            new_Q1, new_Q2, new_Q3 = 0.1, 0.1, 1.0
+            new_QN1, new_QN2, new_QN3 = 0.9, 0.8, 2.0
+            new_R2 = 1.0
+            self.steer_gain = 1.6            
+        elif section_idx < 53: #第3コーナー
+            new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 1.0
+            new_QN1, new_QN2, new_QN3 = 0.1, 0.8, 2.0
+            new_R2 = 1.0
+            self.steer_gain = 1.3
+        elif section_idx < 60: #第4,5コーナー
+            new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 1.0
+            new_QN1, new_QN2, new_QN3 = 1.0, 0.2, 1.0
+            new_R2 = 1.0
+            self.steer_gain = 1.6
+        elif section_idx < 67: #第6コーナー手前
+            new_Q1, new_Q2, new_Q3 = 0.168, 0.1, 1.5
+            new_QN1, new_QN2, new_QN3 = 2.0, 0.2, 2.0
+            new_R2 = 0.5
+            self.steer_gain = 1.5
+        elif section_idx < 75: #第7コーナー手前
+            new_Q1, new_Q2, new_Q3 = 0.2, 0.3, 1.5
+            new_QN1, new_QN2, new_QN3 = 2.0, 0.2, 2.0
+            new_R2 = 0.5
+            self.steer_gain = 1.5
+            #↑右に寄りすぎてタイムロス
+            new_Q1, new_Q2, new_Q3 = 0.1, 0.1, 2.0
+            new_QN1, new_QN2, new_QN3 = 0.1, 0.1, 2.5
+            new_R2 = 2.5
+        elif section_idx < 85: #第8コーナー手前
+            new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 1.0
+            new_QN1, new_QN2, new_QN3 = 0.4, 0.2, 2.0
+            new_R2 = 1.0
+            self.steer_gain = 1.7
+        elif section_idx < 92: #高速コーナー手前
+            new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 1.0
+            new_QN1, new_QN2, new_QN3 = 1.0, 0.2, 1.0
+            new_R2 = 1.0
+            # ↑ふくらむ
+            new_Q1, new_Q2, new_Q3 = 0.1, 0.1, 2.0
+            new_QN1, new_QN2, new_QN3 = 0.9, 0.9, 2.5
+            new_R2 = 2.5
+            self.steer_gain = 1.5
+            #↑タイムは上がったがタコ踊る
+            new_Q1, new_Q2, new_Q3 = 0.1, 0.1, 1.0
+            new_QN1, new_QN2, new_QN3 = 0.9, 0.2, 1.5
+            new_R2 = 2.5
+            #↑若干タイム上がるがふらつく
+            new_Q1, new_Q2, new_Q3 = 0.1, 0.2, 2.0
+            new_QN1, new_QN2, new_QN3 = 0.9, 0.9, 2.5
+            new_R2 = 1.5
+            self.steer_gain = 1.5
+
+        else: #高速コーナー〜ホームストレート
+            new_Q1, new_Q2, new_Q3 = 0.168, 0.4, 1.0
+            new_QN1, new_QN2, new_QN3 = 0.1, 0.4, 2.0
+            new_R2 = 1.0
+            self.steer_gain = 1.5
         # 車速が遅い場合、Q3とQN3の値を下げておく。
         if current_longitudinal_vel <= speed_threshold_ms:
             new_Q1 = self.get_parameter('Q1').get_parameter_value().double_value
