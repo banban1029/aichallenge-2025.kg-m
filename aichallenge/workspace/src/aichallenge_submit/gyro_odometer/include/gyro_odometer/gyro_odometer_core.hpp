@@ -71,6 +71,9 @@ private:
   bool imu_arrived_;
   std::deque<geometry_msgs::msg::TwistWithCovarianceStamped> vehicle_twist_queue_;
   std::deque<sensor_msgs::msg::Imu> gyro_queue_;
+
+	// EKF test parameters
+	double delay_s_{0.0};
 };
 
 #endif  // GYRO_ODOMETER__GYRO_ODOMETER_CORE_HPP_

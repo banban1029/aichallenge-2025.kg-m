@@ -21,6 +21,7 @@
 #endif
 #include <fmt/core.h>
 
+#include <chrono>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -107,6 +108,12 @@ GyroOdometer::GyroOdometer(const rclcpp::NodeOptions & options)
   vehicle_twist_arrived_(false),
   imu_arrived_(false)
 {
+
+	// EKFテスト用パラメータ
+	declare_parameter<double>("delay_s", 0.0);
+
+	delay_s_ = get_parameter("delay_s").as_double();
+
   const auto rv_qos = rclcpp::QoS(rclcpp::KeepLast(1)).reliable().durability_volatile();
   transform_listener_ = std::make_shared<tier4_autoware_utils::TransformListener>(this);
 
@@ -242,20 +249,28 @@ void GyroOdometer::callbackImu(const sensor_msgs::msg::Imu::ConstSharedPtr imu_m
 void GyroOdometer::publishData(
   const geometry_msgs::msg::TwistWithCovarianceStamped & twist_with_cov_raw)
 {
+	// timestampを過去にすることで遅延を作る。
+	// twist_with_cov_rawがconstで渡されているので、書き換えるためにtwist_with_cov_raw_copyを作る。
+  geometry_msgs::msg::TwistWithCovarianceStamped twist_with_cov_raw_copy;
+	twist_with_cov_raw_copy = twist_with_cov_raw;
+	if (delay_s_ > 0.0) {
+			twist_with_cov_raw_copy.header.stamp = rclcpp::Time(twist_with_cov_raw_copy.header.stamp) - rclcpp::Duration::from_seconds(delay_s_);
+	}
+
   geometry_msgs::msg::TwistStamped twist_raw;
-  twist_raw.header = twist_with_cov_raw.header;
-  twist_raw.twist = twist_with_cov_raw.twist.twist;
+  twist_raw.header = twist_with_cov_raw_copy.header;
+  twist_raw.twist = twist_with_cov_raw_copy.twist.twist;
 
   twist_raw_pub_->publish(twist_raw);
-  twist_with_covariance_raw_pub_->publish(twist_with_cov_raw);
+  twist_with_covariance_raw_pub_->publish(twist_with_cov_raw_copy);
 
-  geometry_msgs::msg::TwistWithCovarianceStamped twist_with_covariance = twist_with_cov_raw;
+  geometry_msgs::msg::TwistWithCovarianceStamped twist_with_covariance = twist_with_cov_raw_copy;
   geometry_msgs::msg::TwistStamped twist = twist_raw;
 
   // clear imu yaw bias if vehicle is stopped
   if (
-    std::fabs(twist_with_cov_raw.twist.twist.angular.z) < 0.01 &&
-    std::fabs(twist_with_cov_raw.twist.twist.linear.x) < 0.01) {
+    std::fabs(twist_with_cov_raw_copy.twist.twist.angular.z) < 0.01 &&
+    std::fabs(twist_with_cov_raw_copy.twist.twist.linear.x) < 0.01) {
     twist.twist.angular.x = 0.0;
     twist.twist.angular.y = 0.0;
     twist.twist.angular.z = 0.0;
