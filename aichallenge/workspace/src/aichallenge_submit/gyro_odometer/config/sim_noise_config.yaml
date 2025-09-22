@@ -1,0 +1,5 @@
+# Parameters for the GyroOdometer node
+gyro_odometer:
+  ros__parameters:
+    # Delay in seconds to apply to the twist timestamp.
+    delay_s: 0.0
