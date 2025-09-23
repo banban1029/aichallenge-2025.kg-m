@@ -49,8 +49,11 @@ parser.add_argument("hz", type=float)
 parser.add_argument("ws", type=int)
 parser.add_argument("--input", default="result-details.json")
 parser.add_argument("--output", default="result-summary.json")
+parser.add_argument("timestamp", nargs='?', default=None, help="Timestamp folder name under /output")
 
 args = parser.parse_args()
+timestamp = args.timestamp if args.timestamp else "latest"
+
 dt = 1.0 / args.hz
 ws = args.ws
 

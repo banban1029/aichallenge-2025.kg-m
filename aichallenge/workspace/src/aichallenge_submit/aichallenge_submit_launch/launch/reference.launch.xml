@@ -32,12 +32,15 @@
     </node>
   </group>
 
+  <!-- velocity_corrector -->
+  <node pkg="velocity_corrector" exec="velocity_corrector" name="velocity_corrector" output="screen" />
+
   <!-- Sensing -->
   <group>
     <push-ros-namespace namespace="sensing"/>
     <!-- Vehicle Velocity Converter  -->
     <include file="$(find-pkg-share vehicle_velocity_converter)/launch/vehicle_velocity_converter.launch.xml">
-      <arg name="input_vehicle_velocity_topic" value="/vehicle/status/velocity_status"/>
+      <arg name="input_vehicle_velocity_topic" value="/vehicle/status/velocity_corrected"/>
       <arg name="output_twist_with_covariance" value="/sensing/vehicle_velocity_converter/twist_with_covariance"/>
       <arg name="config_file" value="$(find-pkg-share aichallenge_submit_launch)/config/vehicle_velocity_converter.param.yaml"/>
     </include>
@@ -62,7 +65,7 @@
   </group>
 
     <!-- Localization -->
-  <let name="pose_additional_delay_var" value="0.3" />
+  <let name="pose_additional_delay_var" value="0.2" />
   <group>
     <push-ros-namespace namespace="localization"/>
     <include file="$(find-pkg-share gyro_odometer)/launch/gyro_odometer.launch.xml">
@@ -121,15 +124,28 @@
 
       <!-- Customizable -->
       <node pkg="simple_trajectory_generator" exec="simple_trajectory_generator_node" name="simple_trajectory_generator" output="screen">
-            <param name="csv_path" value="$(find-pkg-share simple_trajectory_generator)/data/raceline_awsim_30km_from_garage.csv"/>
+            <param name="csv_path" value="$(find-pkg-share simple_trajectory_generator)/data/trajectory1.csv"/>
             <param name="z" value="6.5"/>
       </node>
       
     </group>
   </group>
 
+  <!-- trajectory_changer -->
+  <node pkg="trajectory_changer" exec="trajectory_changer" name="trajectory_changer" output="screen" />
+
+  <!-- trajectory_follower -->
+  <include file="$(find-pkg-share aichallenge_submit_launch)/launch/trajectory_follower.launch.xml"/>
+
+  <!-- steering_enhancer -->
+  <node pkg="steering_enhancer" exec="steering_enhancer" name="steering_enhancer" output="screen" />
+
+  <!-- Operation_mode_changer -->
+  <node pkg="operation_mode_changer" exec="operation_mode_changer" name="operation_mode_changer" output="screen" />
+
+
   <!-- Pure Pursuit -->
-  <let name="steering_tire_angle_gain_var" value="1.50" if="$(var simulation)"/>
+  <!-- <let name="steering_tire_angle_gain_var" value="1.0" if="$(var simulation)"/>
   <let name="steering_tire_angle_gain_var" value="1.639" unless="$(var simulation)"/>
 
   <node pkg="simple_pure_pursuit" exec="simple_pure_pursuit" name="simple_pure_pursuit_node" output="screen">
@@ -143,7 +159,7 @@
     <remap from="input/kinematics" to="/localization/kinematic_state"/>
     <remap from="input/trajectory" to="/planning/scenario_planning/trajectory"/>
     <remap from="output/control_cmd" to="/control/command/control_cmd"/>
-  </node>
+  </node> -->
 
   <!-- Map -->
   <group>
