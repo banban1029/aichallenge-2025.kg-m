@@ -254,7 +254,7 @@ class MapEditorApp:
             # 1m間隔で点を再サンプリング
             ds = np.hypot(np.diff(x_dense), np.diff(y_dense))
             s_cumulative = np.concatenate(([0], np.cumsum(ds)))
-            s_uniform = np.arange(0, s_cumulative[-1], 1.0)
+            s_uniform = np.arange(0, s_cumulative[-1], 2.0)
             if len(s_uniform) < 2: # 点が少なすぎる場合のフォールバック
                 s_uniform = np.linspace(0, s_cumulative[-1], 2)
                 
