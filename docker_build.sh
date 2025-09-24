@@ -7,16 +7,13 @@ case "${target}" in
     opts="--no-cache"
     ;;
 "dev")
-    opts="--no-cache"
+    opts=""
     ;;
 *)
     echo "invalid argument (use 'dev' or 'eval')"
     exit 1
     ;;
 esac
-
-sudo modprobe msr
-sudo setfacl -m u:"$(whoami)":r /dev/cpu/*/msr
 
 LOG_DIR="output/latest"
 mkdir -p $LOG_DIR
