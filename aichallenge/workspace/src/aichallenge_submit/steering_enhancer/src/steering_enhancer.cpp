@@ -1,4 +1,7 @@
 #include <memory>
+#include <thread>
+#include <iostream>
+#include <string>
 #include <rclcpp/rclcpp.hpp>
 #include <autoware_auto_control_msgs/msg/ackermann_control_command.hpp>
 #include <autoware_auto_vehicle_msgs/msg/velocity_report.hpp>
@@ -19,13 +22,26 @@ class SteeringEnhancer : public rclcpp::Node
         subscription_vel_ = this->create_subscription<VelocityReport>
         ("/vehicle/status/velocity_corrected", 10, std::bind(&SteeringEnhancer::callback_vel, this, _1));
 
+        input_thread_ = std::thread([this]() { this->input_loop(); });
+
         velocity_ = 0.0;
+    }
+
+    ~SteeringEnhancer()
+    {
+        stop_thread_ = true;
+        if (input_thread_.joinable())
+            input_thread_.join();
     }
 
     private:
     rclcpp::Publisher<AckermannControlCommand>::SharedPtr publisher_;
     rclcpp::Subscription<AckermannControlCommand>::SharedPtr subscription_;
     rclcpp::Subscription<VelocityReport>::SharedPtr subscription_vel_;
+    std::thread input_thread_;
+    std::atomic<bool> stop_thread_{false};
+
+    bool stop_flag_ = false;
     float velocity_;
 
     void callback(const AckermannControlCommand &msg) const
@@ -42,12 +58,46 @@ class SteeringEnhancer : public rclcpp::Node
             msg_pub.longitudinal.acceleration = velocity_ - 9.65 * 10;
         */
 
+        if(stop_flag_)
+            msg_pub.longitudinal.acceleration = -3.0;
+
         publisher_->publish(msg_pub);
     }
 
     void callback_vel(const VelocityReport &msg) 
     {
         velocity_ = msg.longitudinal_velocity;
+    }   
+
+    void input_loop()
+    {
+        std::string line;
+        while (!stop_thread_)
+        {
+            std::cout << "type s to stop, type r to restart: ";
+            if (std::getline(std::cin, line))
+            {
+                if(line == "s")
+                {
+                    stop_flag_ = true;
+                    RCLCPP_INFO(this->get_logger(), "停止モードに移行");
+                }
+                else if(line == "r")
+                {
+                    stop_flag_ = false;
+                    RCLCPP_INFO(this->get_logger(), "運転モードに移行");
+                }
+                else
+                {
+                    RCLCPP_WARN(this->get_logger(), "無効な入力: '%s'", line.c_str());
+                }
+            }
+            else
+            {
+                RCLCPP_WARN(this->get_logger(), "入力読み取りエラー");
+                break;
+            }
+        }
     }
 };
 

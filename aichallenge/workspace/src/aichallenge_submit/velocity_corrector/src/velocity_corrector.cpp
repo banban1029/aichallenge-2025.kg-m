@@ -14,17 +14,20 @@ class VelocityCorrector : public rclcpp::Node
 
         subscription_ = this->create_subscription<VelocityReport>
         ("/vehicle/status/velocity_status", 10, std::bind(&VelocityCorrector::callback, this, _1));
+
+        offset_ = this->declare_parameter("offset", -0.5);
     }
 
     private:
     rclcpp::Publisher<VelocityReport>::SharedPtr publisher_;
     rclcpp::Subscription<VelocityReport>::SharedPtr subscription_;
+    float offset_;
 
     void callback(const VelocityReport &msg) const
     {
         VelocityReport msg_pub = VelocityReport();
         msg_pub = msg;
-        msg_pub.longitudinal_velocity = msg.longitudinal_velocity - 0.5;
+        msg_pub.longitudinal_velocity = msg.longitudinal_velocity + offset_;
         publisher_->publish(msg_pub);
     }
 };

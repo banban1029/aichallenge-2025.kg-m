@@ -33,7 +33,9 @@
   </group>
 
   <!-- velocity_corrector -->
-  <node pkg="velocity_corrector" exec="velocity_corrector" name="velocity_corrector" output="screen" />
+  <node pkg="velocity_corrector" exec="velocity_corrector" name="velocity_corrector" output="screen">
+    <param name="offset" value="-0.5"/>
+  </node>
 
   <!-- Sensing -->
   <group>
@@ -65,11 +67,7 @@
   </group>
 
     <!-- Localization -->
-<<<<<<< HEAD
-  <let name="pose_additional_delay_var" value="0.2" />
-=======
   <let name="pose_additional_delay_var" value="0.0" />
->>>>>>> upstram/main
   <group>
     <push-ros-namespace namespace="localization"/>
     <include file="$(find-pkg-share gyro_odometer)/launch/gyro_odometer.launch.xml">
@@ -125,11 +123,7 @@
 
       <!-- Customizable -->
       <node pkg="simple_trajectory_generator" exec="simple_trajectory_generator_node" name="simple_trajectory_generator" output="screen">
-<<<<<<< HEAD
             <param name="csv_path" value="$(find-pkg-share simple_trajectory_generator)/data/trajectory1.csv"/>
-=======
-            <param name="csv_path" value="$(find-pkg-share simple_trajectory_generator)/data/raceline_awsim_30km_from_garage.csv"/>
->>>>>>> upstram/main
             <param name="z" value="6.5"/>
       </node>
       
@@ -143,7 +137,7 @@
   <!-- include file="$(find-pkg-share aichallenge_submit_launch)/launch/trajectory_follower.launch.xml" /-->
 
   <!-- steering_enhancer -->
-  <node pkg="steering_enhancer" exec="steering_enhancer" name="steering_enhancer" output="screen" />
+  <!-- <node pkg="steering_enhancer" exec="steering_enhancer" name="steering_enhancer" output="screen" shell="true"/ -->
 
   <!-- Operation_mode_changer -->
   <node pkg="operation_mode_changer" exec="operation_mode_changer" name="operation_mode_changer" output="screen" />
