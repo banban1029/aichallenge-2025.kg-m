@@ -12,7 +12,7 @@ class SteeringEnhancer : public rclcpp::Node
     public:
     SteeringEnhancer(): Node("steering_enhancer")
     {
-        publisher_ = this->create_publisher<AckermannControlCommand>("/awsim/control_cmd", 10);
+        publisher_ = this->create_publisher<AckermannControlCommand>("/control/command/control_cmd", 10);
 
         subscription_ = this->create_subscription<AckermannControlCommand>
         ("/control/raw_cmd", 10, std::bind(&SteeringEnhancer::callback, this, _1));
@@ -34,10 +34,13 @@ class SteeringEnhancer : public rclcpp::Node
         msg_pub = msg;
 
         msg_pub.lateral.steering_tire_angle = 1.4 * msg.lateral.steering_tire_angle;
+
+        /*
         if(velocity_ < 9.65)
             msg_pub.longitudinal.acceleration = 10.0;
         else
             msg_pub.longitudinal.acceleration = velocity_ - 9.65 * 10;
+        */
 
         publisher_->publish(msg_pub);
     }

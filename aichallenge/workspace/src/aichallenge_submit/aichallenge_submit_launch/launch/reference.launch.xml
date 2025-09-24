@@ -129,10 +129,10 @@
   </group>
 
   <!-- trajectory_changer -->
-  <node pkg="trajectory_changer" exec="trajectory_changer" name="trajectory_changer" output="screen" />
+  <!-- node pkg="trajectory_changer" exec="trajectory_changer" name="trajectory_changer" output="screen"/ -->
 
   <!-- trajectory_follower -->
-  <include file="$(find-pkg-share aichallenge_submit_launch)/launch/trajectory_follower.launch.xml"/>
+  <!-- include file="$(find-pkg-share aichallenge_submit_launch)/launch/trajectory_follower.launch.xml" /-->
 
   <!-- steering_enhancer -->
   <node pkg="steering_enhancer" exec="steering_enhancer" name="steering_enhancer" output="screen" />
