@@ -13,40 +13,33 @@ class TrajectoryChanger : public rclcpp::Node
     public:
     TrajectoryChanger(): Node("trajectory_changer")
     {
-        flag_ = false;
+        std::string file_name = this->declare_parameter("file_name","");
+
         param_client_ = std::make_shared<rclcpp::AsyncParametersClient>(this, "/planning/scenario_planning/simple_trajectory_generator");
-        subscription_ = this->create_subscription<VelocityReport>
-        ("/vehicle/status/velocity_corrected", 10, std::bind(&TrajectoryChanger::callback, this, _1));
-    }
 
-    private:
-    bool flag_;
-    rclcpp::AsyncParametersClient::SharedPtr param_client_;
-    rclcpp::Subscription<VelocityReport>::SharedPtr subscription_;
-
-    void callback(const VelocityReport &msg) 
-    {
-        if( !flag_ && msg.longitudinal_velocity > 8.5)
-        {
-            if (!param_client_->service_is_ready()) 
+        if (!param_client_->service_is_ready()) 
             {
                 RCLCPP_WARN(this->get_logger(), "service not ready");
             }
             else
             {
                 std::string path = ament_index_cpp::get_package_share_directory("simple_trajectory_generator");
-                param_client_->set_parameters({rclcpp::Parameter("csv_path", path + "/data/trajectory2.csv")});
+                param_client_->set_parameters({rclcpp::Parameter("csv_path", path + "/data/" + file_name)});
                 RCLCPP_INFO(this->get_logger(), "trajectory changed");
-                flag_ = true;
             }
-        }
     }
+
+    private:
+    rclcpp::AsyncParametersClient::SharedPtr param_client_;
 };
 
 int main(int argc, char * argv[])
 {
   rclcpp::init(argc, argv);
-  rclcpp::spin(std::make_shared<TrajectoryChanger>());
+  auto node = std::make_shared<TrajectoryChanger>();
+  rclcpp::executors::SingleThreadedExecutor exec;
+  exec.add_node(node);
+  exec.spin_once();
   rclcpp::shutdown();
   return 0;
 }
