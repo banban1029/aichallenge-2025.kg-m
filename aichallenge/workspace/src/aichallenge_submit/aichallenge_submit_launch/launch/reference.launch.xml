@@ -123,7 +123,7 @@
 
       <!-- Customizable -->
       <node pkg="simple_trajectory_generator" exec="simple_trajectory_generator_node" name="simple_trajectory_generator" output="screen">
-            <param name="csv_path" value="$(find-pkg-share simple_trajectory_generator)/data/trajectory1.csv"/>
+            <param name="csv_path" value="$(find-pkg-share simple_trajectory_generator)/data/trajectory.csv"/>
             <param name="z" value="6.5"/>
       </node>
       
