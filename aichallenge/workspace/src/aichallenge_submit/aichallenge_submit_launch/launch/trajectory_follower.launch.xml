@@ -17,7 +17,7 @@
             <group>
                 <load_composable_node target="/control/control_container">
                     <composable_node pkg="trajectory_follower_node" plugin="autoware::motion::control::trajectory_follower_node::Controller" name="controller_node_exe" namespace="trajectory_follower">
-                        <remap from="~/input/reference_trajectory" to="/hide/trajectory"/>
+                        <remap from="~/input/reference_trajectory" to"/planning/scenario_planning/trajectory"/>
                         <remap from="~/input/current_odometry" to="/localization/kinematic_state"/>
                         <remap from="~/input/current_steering" to="/vehicle/status/steering_status"/>
                         <remap from="~/input/current_accel" to="/localization/acceleration"/>
