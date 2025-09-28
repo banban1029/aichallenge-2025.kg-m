@@ -1,5 +1,20 @@
 /**:
   ros__parameters:
+    mpc_prediction_horizon: 70 # prediction horizon step
+    mpc_prediction_dt: 0.02 # prediction horizon period [s]
+    mpc_weight_lat_error: 0.7 # lateral error weight in matrix Q
+    mpc_weight_heading_error: 1.0 # heading error weight in matrix Q
+    mpc_weight_steering_input: 25.0 # steering error weight in matrix 
+    mpc_weight_steer_rate: 0.03 # steering rate weight in matrix R
+
+    # -- vehicle model --
+    vehicle_model_type: "dynamics" # vehicle model type for mpc prediction. option is kinematics, kinematics_no_delay, and dynamics
+    input_delay: 0.27 # steering input delay time for delay compensation
+    vehicle_model_steer_tau: 0.01 # steering dynamics time constant (1d approximation) [s]
+    steer_rate_lim_dps: 600.0 # steering angle rate limit [deg/s]
+    acceleration_limit: 7.0 # acceleration limit for trajectory velocity modification [m/ss]
+    velocity_time_constant: 0.01 # velocity dynamics time constant  for trajectory velocity modification [s]
+
     # -- system --
     traj_resample_dist: 0.1 # path resampling interval [m]
     use_steer_prediction: false # flag for using steer prediction (do not use steer measurement)
@@ -17,15 +32,10 @@
 
     # -- mpc optimization --
     qp_solver_type: "osqp" # optimization solver option (unconstraint_fast or osqp)
-    mpc_prediction_horizon: 70 # prediction horizon step
-    mpc_prediction_dt: 0.02 # prediction horizon period [s]
-    mpc_weight_lat_error: 0.7 # lateral error weight in matrix Q
-    mpc_weight_heading_error: 1.0 # heading error weight in matrix Q
+    
     mpc_weight_heading_error_squared_vel: 0.0 # heading error * velocity weight in matrix Q
-    mpc_weight_steering_input: 25.0 # steering error weight in matrix R
     mpc_weight_steering_input_squared_vel: 0.0 # steering error * velocity weight in matrix R
     mpc_weight_lat_jerk: 0.0 # lateral jerk weight in matrix R
-    mpc_weight_steer_rate: 0.03 # steering rate weight in matrix R
     mpc_weight_steer_acc: 0.0 # steering angular acceleration weight in matrix R
     mpc_low_curvature_weight_lat_error: 0.7 # lateral error weight in matrix Q in low curvature point
     mpc_low_curvature_weight_heading_error: 1.0 # heading error weight in matrix Q in low curvature point
@@ -39,17 +49,9 @@
     mpc_weight_terminal_lat_error: 0.0 # terminal lateral error weight in matrix Q to improve mpc stability
     mpc_weight_terminal_heading_error: 0.0 # terminal heading error weight in matrix Q to improve mpc stability
     mpc_zero_ff_steer_deg: 0.5 # threshold that feed-forward angle becomes zero
-    mpc_acceleration_limit: 3.2 # limit on the vehicle's acceleration
+    mpc_acceleration_limit: 4.0 # limit on the vehicle's acceleration
     mpc_velocity_time_constant: 0.3 # time constant used for velocity smoothing
     mpc_min_prediction_length: 5.0 # minimum prediction length
-
-    # -- vehicle model --
-    vehicle_model_type: "dynamics" # vehicle model type for mpc prediction. option is kinematics, kinematics_no_delay, and dynamics
-    input_delay: 0.27 # steering input delay time for delay compensation
-    vehicle_model_steer_tau: 0.01 # steering dynamics time constant (1d approximation) [s]
-    steer_rate_lim_dps: 600.0 # steering angle rate limit [deg/s]
-    acceleration_limit: 7.0 # acceleration limit for trajectory velocity modification [m/ss]
-    velocity_time_constant: 0.01 # velocity dynamics time constant  for trajectory velocity modification [s]
 
     # -- lowpass filter for noise reduction --
     steering_lpf_cutoff_hz: 3.0 # cutoff frequency of lowpass filter for steering command [Hz]
