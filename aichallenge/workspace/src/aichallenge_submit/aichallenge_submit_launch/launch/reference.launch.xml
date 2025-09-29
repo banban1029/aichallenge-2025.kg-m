@@ -137,13 +137,9 @@
   <!-- <include file="$(find-pkg-share aichallenge_submit_launch)/launch/trajectory_follower.launch.xml"/> -->
 
   <!-- steering_enhancer -->
-<<<<<<< HEAD
   <!-- <node pkg="steering_enhancer" exec="steering_enhancer" name="steering_enhancer" output="screen" /> 
     <param name="coef" value="1.4"/>
   </node>-->
-=======
-  <!-- <node pkg="steering_enhancer" exec="steering_enhancer" name="steering_enhancer" output="screen" shell="true"/> -->
->>>>>>> c169bbed314cab3bc617582a7974abeee037806c
 
   <!-- Operation_mode_changer -->
   <node pkg="operation_mode_changer" exec="operation_mode_changer" name="operation_mode_changer" output="screen" />
