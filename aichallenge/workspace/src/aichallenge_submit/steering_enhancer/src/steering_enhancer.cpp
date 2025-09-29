@@ -25,6 +25,8 @@ class SteeringEnhancer : public rclcpp::Node
         input_thread_ = std::thread([this]() { this->input_loop(); });
 
         velocity_ = 0.0;
+        
+        coef_ = this->declare_parameter("coef", 1.4);
     }
 
     ~SteeringEnhancer()
@@ -38,18 +40,21 @@ class SteeringEnhancer : public rclcpp::Node
     rclcpp::Publisher<AckermannControlCommand>::SharedPtr publisher_;
     rclcpp::Subscription<AckermannControlCommand>::SharedPtr subscription_;
     rclcpp::Subscription<VelocityReport>::SharedPtr subscription_vel_;
+
     std::thread input_thread_;
     std::atomic<bool> stop_thread_{false};
 
     bool stop_flag_ = false;
     float velocity_;
 
+    float coef_;
+
     void callback(const AckermannControlCommand &msg) const
     {
         AckermannControlCommand msg_pub = AckermannControlCommand();
         msg_pub = msg;
 
-        msg_pub.lateral.steering_tire_angle = 1.4 * msg.lateral.steering_tire_angle;
+        msg_pub.lateral.steering_tire_angle = coef_ * msg.lateral.steering_tire_angle;
 
         /*
         if(velocity_ < 9.65)
