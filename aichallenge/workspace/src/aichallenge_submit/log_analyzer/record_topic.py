@@ -1,103 +1,166 @@
 #!/usr/bin/env python3
-import pandas as pd
-import numpy as np
-import plotly.graph_objs as go
-from plotly.subplots import make_subplots
-import argparse
+import rclpy
+from rclpy.node import Node
+
+from autoware_auto_control_msgs.msg import AckermannControlCommand
+from autoware_auto_vehicle_msgs.msg import SteeringReport, VelocityReport
+from autoware_auto_planning_msgs.msg import Trajectory
+from nav_msgs.msg import Odometry
+from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy, DurabilityPolicy
+
+import csv
 import os
+import argparse
+import numpy as np
 
-# === 引数から timestamp を受け取る ===
-parser = argparse.ArgumentParser()
-parser.add_argument("timestamp", nargs='?', default=None, help="Timestamp folder name under /output")
-args = parser.parse_args()
 
-DATE = args.timestamp if args.timestamp else "latest"
-BASE_OUTPUT_DIR = f"./output/{DATE}"
-CSV_FILE = f"{BASE_OUTPUT_DIR}/log.csv"
-os.makedirs(BASE_OUTPUT_DIR, exist_ok=True)
+class MultiLogger(Node):
+    def __init__(self):
+        super().__init__('multi_logger')
 
-# === データ読み込み ===
-df = pd.read_csv(CSV_FILE)
-df = df.dropna(subset=[
-    'steering_cmd','steering_actual',
-    'velocity_cmd','velocity_actual',
-    'position_x','position_y',
-    'traj_nearest_x','traj_nearest_y'
-])
+        # === 引数で timestamp フォルダ指定 ===
+        parser = argparse.ArgumentParser()
+        parser.add_argument("timestamp", nargs='?', default=None,
+                            help="Timestamp folder name under /output")
+        args = parser.parse_args()
+        timestamp = args.timestamp if args.timestamp else "latest"
 
-# --- 局所座標に変換 ---
-x0, y0 = df['position_x'].iloc[0], df['position_y'].iloc[0]
-df['x_local'] = df['position_x'] - x0
-df['y_local'] = df['position_y'] - y0
-df['traj_x_local'] = df['traj_nearest_x'] - x0
-df['traj_y_local'] = df['traj_nearest_y'] - y0
+        output_dir = f"./output/{timestamp}"
+        os.makedirs(output_dir, exist_ok=True)
+        self.csv_path = os.path.join(output_dir, 'log.csv')
 
-# --- 差分計算 ---
-df['steering_error'] = df['steering_actual'] - df['steering_cmd']
-df['velocity_error'] = df['velocity_actual'] - df['velocity_cmd']
-df['lateral_error'] = np.sqrt(
-    (df['x_local'] - df['traj_x_local'])**2 +
-    (df['y_local'] - df['traj_y_local'])**2
-)
+        self.csv_file = open(self.csv_path, mode='w', newline='')
+        self.csv_writer = csv.writer(self.csv_file)
 
-# --- 遅れ時間推定 ---
-dt = df['ros_time'].diff().median()
-dt = dt if pd.notna(dt) and dt > 0 else 0.1
-def estimate_delay(cmd_series, actual_series, dt):
-    cmd = cmd_series - cmd_series.mean()
-    act = actual_series - actual_series.mean()
-    corr = np.correlate(act, cmd, mode='full')
-    lag_idx = np.argmax(corr) - (len(cmd) - 1)
-    return lag_idx * dt
-steering_lag = estimate_delay(df['steering_cmd'], df['steering_actual'], dt)
-velocity_lag = estimate_delay(df['velocity_cmd'], df['velocity_actual'], dt)
+        # CSV ヘッダー
+        self.csv_writer.writerow([
+            'ros_time',
+            'steering_cmd', 'steering_actual',
+            'velocity_cmd', 'velocity_actual',
+            'position_x', 'position_y',
+            'traj_nearest_x', 'traj_nearest_y', 'traj_error'
+        ])
 
-# --- グラフ作成 ---
-fig = make_subplots(
-    rows=3, cols=1, shared_xaxes=True,
-    subplot_titles=(
-        "Steering Command vs Actual",
-        "Velocity Command vs Actual",
-        "Trajectory Map (local coordinates)"
-    )
-)
+        # 値保持
+        self.steering_cmd = None
+        self.steering_actual = None
+        self.velocity_cmd = None
+        self.velocity_actual = None
+        self.position_x = None
+        self.position_y = None
+        self.traj_points = []
 
-# Steering
-fig.add_trace(go.Scatter(x=df['ros_time'], y=df['steering_cmd'], mode='lines', name='Steering Cmd', line=dict(color='blue')), row=1, col=1)
-fig.add_trace(go.Scatter(x=df['ros_time'], y=df['steering_actual'], mode='lines', name='Steering Actual', line=dict(color='orange')), row=1, col=1)
-fig.add_trace(go.Scatter(x=df['ros_time'], y=df['steering_error'], mode='lines', name='Steering Error', line=dict(color='red')), row=1, col=1)
+        # === QoS 設定 ===
+        reliable_qos = QoSProfile(
+            depth=10,
+            reliability=ReliabilityPolicy.RELIABLE,
+            history=HistoryPolicy.KEEP_LAST,
+            durability=DurabilityPolicy.VOLATILE
+        )
+        # Trajectory Subscriber 用 QoS
+        best_effort_qos = QoSProfile(
+            depth=10,
+            reliability=ReliabilityPolicy.BEST_EFFORT,
+            history=HistoryPolicy.KEEP_LAST,
+            durability=DurabilityPolicy.VOLATILE
+        )
 
-# Velocity
-fig.add_trace(go.Scatter(x=df['ros_time'], y=df['velocity_cmd'], mode='lines', name='Velocity Cmd', line=dict(color='green')), row=2, col=1)
-fig.add_trace(go.Scatter(x=df['ros_time'], y=df['velocity_actual'], mode='lines', name='Velocity Actual', line=dict(color='orange')), row=2, col=1)
-fig.add_trace(go.Scatter(x=df['ros_time'], y=df['velocity_error'], mode='lines', name='Velocity Error', line=dict(color='red')), row=2, col=1)
+        # サブスクライブ
+        self.create_subscription(AckermannControlCommand,
+                                 '/control/command/control_cmd',
+                                 self.cmd_callback,
+                                 qos_profile=reliable_qos)
+        self.create_subscription(SteeringReport,
+                                 '/vehicle/status/steering_status',
+                                 self.steer_callback,
+                                 qos_profile=reliable_qos)
+        self.create_subscription(VelocityReport,
+                                 '/vehicle/status/velocity_status',
+                                 self.vel_callback,
+                                 qos_profile=reliable_qos)
+        self.create_subscription(Odometry,
+                                 '/localization/kinematic_state',
+                                 self.loc_callback,
+                                 qos_profile=reliable_qos)
+        self.create_subscription(Trajectory,
+                                 '/planning/scenario_planning/trajectory',
+                                 self.traj_callback,
+                                 qos_profile=best_effort_qos)
 
-# Map / trajectory
-fig.add_trace(go.Scatter(x=df['traj_x_local'], y=df['traj_y_local'], mode='lines', name='Trajectory', line=dict(color='gray')), row=3, col=1)
-fig.add_trace(go.Scatter(x=df['x_local'], y=df['y_local'], mode='lines+markers', name='Localization', line=dict(color='blue')), row=3, col=1)
-fig.add_trace(go.Scatter(x=df['x_local'], y=df['y_local'], mode='markers', name='Lateral Error', marker=dict(color='red', size=5)), row=3, col=1)
+        # 10Hz ログ書き出し
+        self.create_timer(0.1, self.write_csv)
 
-# 軸比率固定
-fig.update_xaxes(scaleanchor="y", row=3, col=1)
+    # === コールバック群 ===
+    def cmd_callback(self, msg: AckermannControlCommand):
+        self.steering_cmd = msg.lateral.steering_tire_angle
+        self.velocity_cmd = msg.longitudinal.speed
 
-# Layout
-fig.update_layout(
-    height=1000, width=1400,
-    title=f"Vehicle Analysis - Date: {DATE}",
-    xaxis3_title="X [m]",
-    yaxis1_title="Steering [rad]",
-    yaxis2_title="Velocity [m/s]",
-    yaxis3_title="Y [m]",
-    hovermode="x unified"
-)
+    def steer_callback(self, msg: SteeringReport):
+        self.steering_actual = msg.steering_tire_angle
 
-# 統計
-print(f"Steering error: mean={df['steering_error'].mean():.4f}, max={df['steering_error'].abs().max():.4f}")
-print(f"Velocity error: mean={df['velocity_error'].mean():.4f}, max={df['velocity_error'].abs().max():.4f}")
-print(f"Lateral deviation: mean={df['lateral_error'].mean():.4f}, max={df['lateral_error'].max():.4f}")
-print(f"Estimated delays: Steering={steering_lag:.3f}s, Velocity={velocity_lag:.3f}s")
+    def vel_callback(self, msg: VelocityReport):
+        self.velocity_actual = msg.longitudinal_velocity
 
-# HTML 出力
-html_path = os.path.join(BASE_OUTPUT_DIR, "vehicle_analysis.html")
-fig.write_html(html_path, auto_open=True)
-print(f"[INFO] Results saved and opened: {html_path}")
+    def loc_callback(self, msg: Odometry):
+        self.position_x = msg.pose.pose.position.x
+        self.position_y = msg.pose.pose.position.y
+
+    def traj_callback(self, msg: Trajectory):
+        # trajectory の全点を保持
+        self.traj_points = [(p.pose.position.x, p.pose.position.y) for p in msg.points]
+
+    # === CSV 書き出し ===
+    def write_csv(self):
+        if any(v is None for v in [
+            self.steering_cmd, self.steering_actual,
+            self.velocity_cmd, self.velocity_actual,
+            self.position_x, self.position_y,
+        ]) or not self.traj_points:
+            return
+
+        # 最近傍 trajectory 点を探索
+        current_pos = np.array([self.position_x, self.position_y])
+        traj_array = np.array(self.traj_points)
+        dists = np.linalg.norm(traj_array - current_pos, axis=1)
+        nearest_idx = np.argmin(dists)
+        nearest_point = traj_array[nearest_idx]
+        error = dists[nearest_idx]
+
+        now = self.get_clock().now().to_msg()
+        row = [
+            f"{now.sec}.{now.nanosec:09d}",
+            self.steering_cmd,
+            self.steering_actual,
+            self.velocity_cmd,
+            self.velocity_actual,
+            self.position_x,
+            self.position_y,
+            nearest_point[0],
+            nearest_point[1],
+            error
+        ]
+        self.csv_writer.writerow(row)
+        self.csv_file.flush()
+
+    def destroy_node(self):
+        try:
+            self.csv_file.close()
+        except Exception as e:
+            self.get_logger().error(f"Failed to close csv file: {e}")
+        super().destroy_node()
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = MultiLogger()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()
