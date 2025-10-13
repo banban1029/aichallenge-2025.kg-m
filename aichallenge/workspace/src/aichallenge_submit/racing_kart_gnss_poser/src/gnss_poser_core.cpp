@@ -31,6 +31,7 @@ GNSSPoser::GNSSPoser(const rclcpp::NodeOptions & node_options)
   gnss_frame_(declare_parameter("gnss_frame", "gnss")),
   gnss_base_frame_(declare_parameter("gnss_base_frame", "gnss_base_link")),
   map_frame_(declare_parameter("map_frame", "map")),
+  gear_('N'),
   use_gnss_ins_orientation_(declare_parameter("use_gnss_ins_orientation", true)),
   plane_zone_(declare_parameter<int>("plane_zone", 9)),
   gnss_change_threshold_(declare_parameter<double>("gnss_change_threshold")),
@@ -61,15 +62,15 @@ GNSSPoser::GNSSPoser(const rclcpp::NodeOptions & node_options)
   fixed_pub_ = create_publisher<tier4_debug_msgs::msg::BoolStamped>("gnss_fixed", rclcpp::QoS{1});
 
   gear_report_sub_ = create_subscription<autoware_auto_vehicle_msgs::msg::GearReport>(
-    "/vehicle/status/gear_report", rclcpp::QoS{1},
+    "/vehicle/status/gear_status", rclcpp::QoS{1},
     [this](const autoware_auto_vehicle_msgs::msg::GearReport::SharedPtr msg)
     {
       if (msg->report == autoware_auto_vehicle_msgs::msg::GearReport::DRIVE)
-        gear_ = 'R';
+        gear_ = 'D';
       else if (msg->report == autoware_auto_vehicle_msgs::msg::GearReport::NONE)
         gear_ = 'N';
       else if (msg->report == autoware_auto_vehicle_msgs::msg::GearReport::REVERSE)
-        gear_ = 'D';
+        gear_ = 'R';
     });
 }
 
