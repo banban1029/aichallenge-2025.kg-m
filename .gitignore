@@ -1,5 +1,6 @@
 *details.json
 /log
+/aichallenge/assets/bag
 *.log
 *.webm
 *.db3

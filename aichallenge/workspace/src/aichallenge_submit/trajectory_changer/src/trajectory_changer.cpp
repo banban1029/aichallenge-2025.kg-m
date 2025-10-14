@@ -10,36 +10,53 @@ using VelocityReport = autoware_auto_vehicle_msgs::msg::VelocityReport;
 
 class TrajectoryChanger : public rclcpp::Node
 {
-    public:
-    TrajectoryChanger(): Node("trajectory_changer")
+public:
+    TrajectoryChanger() : Node("trajectory_changer")
     {
-        std::string file_name = this->declare_parameter("file_name","");
+        std::string file_name = this->declare_parameter("file_name", "");
 
-        param_client_ = std::make_shared<rclcpp::AsyncParametersClient>(this, "/planning/scenario_planning/simple_trajectory_generator");
+        // Async Parameter Client 作成
+        param_client_ = std::make_shared<rclcpp::AsyncParametersClient>(
+            this, "/planning/scenario_planning/simple_trajectory_generator");
 
-        if (!param_client_->service_is_ready()) 
+        // サービスが利用可能になるまで繰り返し待機
+        while (!param_client_->wait_for_service(0.2s))
+        {
+            if (!rclcpp::ok())
             {
-                RCLCPP_WARN(this->get_logger(), "service not ready");
+                RCLCPP_ERROR(this->get_logger(), "Interrupted while waiting for the parameter service.");
+                return;
             }
-            else
-            {
-                std::string path = ament_index_cpp::get_package_share_directory("simple_trajectory_generator");
-                param_client_->set_parameters({rclcpp::Parameter("csv_path", path + "/data/" + file_name)});
-                RCLCPP_INFO(this->get_logger(), "trajectory changed");
-            }
+            RCLCPP_WARN(this->get_logger(), "Waiting for parameter service to become available...");
+        }
+
+        // パラメータ更新処理
+        std::string path = ament_index_cpp::get_package_share_directory("simple_trajectory_generator");
+        auto future = param_client_->set_parameters({
+            rclcpp::Parameter("csv_path", path + "/data/" + file_name)
+        });
+
+        // 非同期なので、結果を待つ
+        if (rclcpp::spin_until_future_complete(this->get_node_base_interface(), future) ==
+            rclcpp::FutureReturnCode::SUCCESS)
+        {
+            RCLCPP_INFO(this->get_logger(), "Trajectory successfully changed to: %s", file_name.c_str());
+        }
+        else
+        {
+            RCLCPP_ERROR(this->get_logger(), "Failed to set parameter csv_path.");
+        }
     }
 
-    private:
+private:
     rclcpp::AsyncParametersClient::SharedPtr param_client_;
 };
 
-int main(int argc, char * argv[])
+int main(int argc, char *argv[])
 {
-  rclcpp::init(argc, argv);
-  auto node = std::make_shared<TrajectoryChanger>();
-  rclcpp::executors::SingleThreadedExecutor exec;
-  exec.add_node(node);
-  exec.spin_once();
-  rclcpp::shutdown();
-  return 0;
+    rclcpp::init(argc, argv);
+    auto node = std::make_shared<TrajectoryChanger>();
+    rclcpp::spin_some(node);
+    rclcpp::shutdown();
+    return 0;
 }
