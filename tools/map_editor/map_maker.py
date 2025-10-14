@@ -254,8 +254,8 @@ class MapEditorApp:
             return
         
         edited_index = self.selected_index
-        start_index = max(0, edited_index - 3)
-        end_index = min(self.data.shape[0], edited_index + 4)
+        start_index = max(0, edited_index - 1)
+        end_index = min(self.data.shape[0], edited_index + 2)
         
         self.processed_mask[start_index:end_index] = True
         
