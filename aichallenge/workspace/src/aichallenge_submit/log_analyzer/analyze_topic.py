@@ -22,10 +22,15 @@ df = df.dropna(subset=[
     'position_x','position_y',
     'traj_nearest_x','traj_nearest_y'
 ])
-df['ros_time'] = pd.to_numeric(df['ros_time'], errors='coerce')
-df = df.sort_values('ros_time').reset_index(drop=True)
-# --- ros_time 0スタート補正 ---
-df['ros_time'] = df['ros_time'] - df['ros_time'].min()
+
+# --- 0スタート補正 ---
+time_cols = ['cmd_time','cmd_lat_stamp','cmd_lon_stamp','steer_time','vel_time','loc_time','traj_time']
+for col in time_cols:
+    df[col] = pd.to_numeric(df[col], errors='coerce')
+min_time = df[time_cols].min().min()
+min_topic = df[time_cols].min().idxmin()
+for col in time_cols:
+    df[col + '_rel'] = df[col] - min_time
 
 # --- 誤差計算 ---
 df['steering_error'] = df['steering_actual'] - df['steering_cmd']
@@ -36,7 +41,7 @@ df['lateral_error'] = np.sqrt(
 )
 
 # --- 遅れ推定 ---
-dt = df['ros_time'].diff().median()
+dt = df['loc_time_rel'].diff().median()
 dt = dt if pd.notna(dt) and dt > 0 else 0.1
 def estimate_delay(cmd_series, actual_series, dt):
     cmd = cmd_series - cmd_series.mean()
@@ -52,18 +57,18 @@ velocity_lag = estimate_delay(df['velocity_cmd'], df['velocity_actual'], dt)
 fig = go.Figure()
 
 # 1. Steering
-fig.add_trace(go.Scatter(x=df['ros_time'], y=df['steering_cmd'], mode='lines', name='Steering Cmd', line=dict(color='blue'), visible=True))
-fig.add_trace(go.Scatter(x=df['ros_time'], y=df['steering_actual'], mode='lines', name='Steering Actual', line=dict(color='orange'), visible=True))
+fig.add_trace(go.Scatter(x=df['cmd_lat_stamp_rel'], y=df['steering_cmd'], mode='lines', name='Steering Cmd', line=dict(color='blue'), visible=True))
+fig.add_trace(go.Scatter(x=df['steer_time_rel'], y=df['steering_actual'], mode='lines', name='Steering Actual', line=dict(color='orange'), visible=True))
 
 # 2. Steering Error
-fig.add_trace(go.Scatter(x=df['ros_time'], y=df['steering_error'], mode='lines', name='Steering Error', line=dict(color='red'), visible=False))
+fig.add_trace(go.Scatter(x=df['loc_time_rel'], y=df['steering_error'], mode='lines', name='Steering Error', line=dict(color='red'), visible=False))
 
 # 3. Velocity Cmd & Actual
-fig.add_trace(go.Scatter(x=df['ros_time'], y=df['velocity_cmd'], mode='lines', name='Velocity Cmd', line=dict(color='green'), visible=False))
-fig.add_trace(go.Scatter(x=df['ros_time'], y=df['velocity_actual'], mode='lines', name='Velocity Actual', line=dict(color='orange'), visible=False))
+fig.add_trace(go.Scatter(x=df['cmd_lon_stamp_rel'], y=df['velocity_cmd'], mode='lines', name='Velocity Cmd', line=dict(color='green'), visible=False))
+fig.add_trace(go.Scatter(x=df['vel_time_rel'], y=df['velocity_actual'], mode='lines', name='Velocity Actual', line=dict(color='orange'), visible=False))
 
 # 4. Velocity Error
-fig.add_trace(go.Scatter(x=df['ros_time'], y=df['velocity_error'], mode='lines', name='Velocity Error', line=dict(color='red'), visible=False))
+fig.add_trace(go.Scatter(x=df['loc_time_rel'], y=df['velocity_error'], mode='lines', name='Velocity Error', line=dict(color='red'), visible=False))
 
 # 5. Map & Lateral Error
 fig.add_trace(go.Scatter(x=df['traj_nearest_x'], y=df['traj_nearest_y'], mode='lines', name='Trajectory', line=dict(color='gray'), visible=False))
@@ -78,6 +83,7 @@ max_y = max(df['position_y'].max(), df['traj_nearest_y'].max())
 margin = 50
 
 # --- タブ切り替えボタン（上部に配置、横並び） ---
+
 fig.update_layout(
     updatemenus=[
         dict(
@@ -93,25 +99,25 @@ fig.update_layout(
                      method="update",
                      args=[{"visible": [True, True] + [False]*7},
                            {"title": f"Steering Command vs Actual - {DATE}",
-                            "xaxis": {"title": "ROS Time [s]"},
+                            "xaxis": {"title": "Topic Time [s]"},
                             "yaxis": {"title": "Steering [rad]"}}]),
                 dict(label="Steering Error",
                      method="update",
                      args=[{"visible": [False, False, True] + [False]*6},
                            {"title": f"Steering Error - {DATE}",
-                            "xaxis": {"title": "ROS Time [s]"},
+                            "xaxis": {"title": "Topic Time [s]"},
                             "yaxis": {"title": "Error [rad]"}}]),
                 dict(label="Velocity",
                      method="update",
                      args=[{"visible": [False]*3 + [True, True, False] + [False]*3},
                            {"title": f"Velocity Analysis - {DATE}",
-                            "xaxis": {"title": "ROS Time [s]"},
+                            "xaxis": {"title": "Topic Time [s]"},
                             "yaxis": {"title": "Velocity [m/s]"}}]),
                 dict(label="Velocity Error",
                      method="update",
                      args=[{"visible": [False]*5 + [True] + [False]*3},
                            {"title": f"Velocity Error - {DATE}",
-                            "xaxis": {"title": "ROS Time [s]"},
+                            "xaxis": {"title": "Topic Time [s]"},
                             "yaxis": {"title": "Error [m/s]"}}]),
                 dict(label="Map",
                      method="update",
@@ -124,7 +130,7 @@ fig.update_layout(
     ],
     height=800, width=1200,
     hovermode="y unified",
-    title=f"Vehicle Analysis - Date: {DATE}<br>Estimated Delay: Steering={steering_lag:.3f}s, Velocity={velocity_lag:.3f}s"
+    title=f"Vehicle Analysis - Date: {DATE} <br>Estimated Delay: Steering={steering_lag:.3f}s, Velocity={velocity_lag:.3f}s <br>Zero-start based on: {min_topic}"
 )
 
 # --- 遅れ推定結果出力 ---
