@@ -13,11 +13,35 @@ class TrajectoryChanger : public rclcpp::Node
 public:
     TrajectoryChanger() : Node("trajectory_changer")
     {
-        std::string file_name = this->declare_parameter("file_name", "");
+        // パラメータの宣言と初期化
+        std::string name = this->declare_parameter("name", "");
+        std::string file = this->declare_parameter("file", "");
+        double value = this->declare_parameter("value", 0.0);
+        rclcpp::Parameter param;
 
-        // Async Parameter Client 作成
-        param_client_ = std::make_shared<rclcpp::AsyncParametersClient>(
-            this, "/planning/scenario_planning/simple_trajectory_generator");
+        //パラメータ名に応じてパラメータ通信を送る準備
+        if(name == "traj")
+        {
+            param_client_ = std::make_shared<rclcpp::AsyncParametersClient>
+                (this, "/planning/scenario_planning/simple_trajectory_generator");
+
+            std::string path = ament_index_cpp::get_package_share_directory("simple_trajectory_generator");
+            param = rclcpp::Parameter("csv_path", path + "/data/" + file);
+        }
+        else if(name.substr(0, 3) == "acc")
+        {
+            param_client_ = std::make_shared<rclcpp::AsyncParametersClient>(this, "/steering_enhancer");
+            param = rclcpp::Parameter(name, value);
+        }
+        else if(name.substr(0, 5) == "steer")
+        {
+            param_client_ = std::make_shared<rclcpp::AsyncParametersClient>(this, "/steering_enhancer");
+            param = rclcpp::Parameter(name, value);
+        }
+        else
+        {
+            RCLCPP_ERROR(this->get_logger(), "name is invalid.");
+        }
 
         // サービスが利用可能になるまで繰り返し待機
         while (!param_client_->wait_for_service(0.2s))
@@ -31,21 +55,24 @@ public:
         }
 
         // パラメータ更新処理
-        std::string path = ament_index_cpp::get_package_share_directory("simple_trajectory_generator");
-        auto future = param_client_->set_parameters({
-            rclcpp::Parameter("csv_path", path + "/data/" + file_name)
-        });
+        auto future = param_client_->set_parameters({param});
 
         // 非同期なので、結果を待つ
-        if (rclcpp::spin_until_future_complete(this->get_node_base_interface(), future) ==
-            rclcpp::FutureReturnCode::SUCCESS)
+        if (rclcpp::spin_until_future_complete(this->get_node_base_interface(), future) == rclcpp::FutureReturnCode::SUCCESS)
         {
-            RCLCPP_INFO(this->get_logger(), "Trajectory successfully changed to: %s", file_name.c_str());
+            auto results = future.get();
+
+            for (const auto & res : results) 
+            {
+                if (res.successful) 
+                    RCLCPP_INFO(this->get_logger(), "Parameter accepted by target node");
+                else 
+                    RCLCPP_WARN(this->get_logger(), "Parameter rejected: %s", res.reason.c_str());
+            }
         }
-        else
-        {
-            RCLCPP_ERROR(this->get_logger(), "Failed to set parameter csv_path.");
-        }
+        else 
+            RCLCPP_ERROR(this->get_logger(), "Failed to call parameter service");
+
     }
 
 private:

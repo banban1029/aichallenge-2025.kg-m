@@ -7,10 +7,11 @@ endif()
 
 # find dependencies
 find_package(ament_cmake REQUIRED)
+find_package(ament_index_cpp REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(autoware_auto_control_msgs REQUIRED)
 find_package(autoware_auto_vehicle_msgs REQUIRED)
-find_package(tier4_vehicle_msgs REQUIRED)
+find_package(nav_msgs REQUIRED)
 # uncomment the following section in order to fill in
 # further dependencies manually.
 # find_package(<dependency> REQUIRED)
@@ -21,9 +22,10 @@ add_executable(steering_enhancer
 
 ament_target_dependencies(steering_enhancer
   rclcpp
+  ament_index_cpp
   autoware_auto_control_msgs
   autoware_auto_vehicle_msgs
-  tier4_vehicle_msgs
+  nav_msgs
 )
 
 install(TARGETS
