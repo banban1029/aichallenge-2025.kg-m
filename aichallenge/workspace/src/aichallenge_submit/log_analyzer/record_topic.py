@@ -32,16 +32,22 @@ class MultiLogger(Node):
         self.csv_file = open(self.csv_path, mode='w', newline='')
         self.csv_writer = csv.writer(self.csv_file)
 
-        # CSV ヘッダー
+        # csv header
         self.csv_writer.writerow([
-            'ros_time',
+            'cmd_time', 'cmd_lat_stamp', 'cmd_lon_stamp',
+            'steer_time', 'vel_time', 'loc_time', 'traj_time',
             'steering_cmd', 'steering_actual',
             'velocity_cmd', 'velocity_actual',
             'position_x', 'position_y',
             'traj_nearest_x', 'traj_nearest_y', 'traj_error'
         ])
 
-        # 値保持
+        # --- 各トピック初期化 ---
+        self.cmd_time = None
+        self.steer_time = None
+        self.vel_time = None
+        self.loc_time = None
+        self.traj_time = None
         self.steering_cmd = None
         self.steering_actual = None
         self.velocity_cmd = None
@@ -94,27 +100,34 @@ class MultiLogger(Node):
     def cmd_callback(self, msg: AckermannControlCommand):
         self.steering_cmd = msg.lateral.steering_tire_angle
         self.velocity_cmd = msg.longitudinal.speed
+        self.cmd_time = msg.stamp
+        self.cmd_lat_stamp = msg.lateral.stamp
+        self.cmd_lon_stamp = msg.longitudinal.stamp
 
     def steer_callback(self, msg: SteeringReport):
         self.steering_actual = msg.steering_tire_angle
+        self.steer_time = msg.stamp
 
     def vel_callback(self, msg: VelocityReport):
         self.velocity_actual = msg.longitudinal_velocity
+        self.vel_time = msg.header.stamp
 
     def loc_callback(self, msg: Odometry):
         self.position_x = msg.pose.pose.position.x
         self.position_y = msg.pose.pose.position.y
+        self.loc_time = msg.header.stamp
 
     def traj_callback(self, msg: Trajectory):
         # trajectory の全点を保持
         self.traj_points = [(p.pose.position.x, p.pose.position.y) for p in msg.points]
+        self.traj_time = msg.header.stamp
 
     # === CSV 書き出し ===
     def write_csv(self):
         if any(v is None for v in [
             self.steering_cmd, self.steering_actual,
             self.velocity_cmd, self.velocity_actual,
-            self.position_x, self.position_y,
+            self.position_x, self.position_y
         ]) or not self.traj_points:
             return
 
@@ -126,9 +139,19 @@ class MultiLogger(Node):
         nearest_point = traj_array[nearest_idx]
         error = dists[nearest_idx]
 
-        now = self.get_clock().now().to_msg()
+        def fmt_stamp(stamp):
+            if stamp is None:
+                return ''
+            return f"{stamp.sec}.{stamp.nanosec:09d}"
+
         row = [
-            f"{now.sec}.{now.nanosec:09d}",
+            fmt_stamp(self.cmd_time),
+            fmt_stamp(self.cmd_lat_stamp),
+            fmt_stamp(self.cmd_lon_stamp),
+            fmt_stamp(self.steer_time),
+            fmt_stamp(self.vel_time),
+            fmt_stamp(self.loc_time),
+            fmt_stamp(self.traj_time),
             self.steering_cmd,
             self.steering_actual,
             self.velocity_cmd,
