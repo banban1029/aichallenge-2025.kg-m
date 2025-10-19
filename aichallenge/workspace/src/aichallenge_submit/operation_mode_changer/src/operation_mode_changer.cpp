@@ -22,6 +22,7 @@ class operation_mode_changer : public rclcpp::Node
         {
             OperationModeState cmd = OperationModeState();
             cmd.mode = 2;
+            cmd.stamp = this->now();
             cmd.is_autoware_control_enabled = true;
             publisher_->publish(cmd);
         }
