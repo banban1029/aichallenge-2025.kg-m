@@ -26,7 +26,7 @@ class TrajectoryChanger : public rclcpp::Node
 
     void callback(const VelocityReport &msg) 
     {
-        if( !flag_ && msg.longitudinal_velocity > 8.5)
+        if( !flag_ && msg.longitudinal_velocity > 6)
         {
             if (!param_client_->service_is_ready()) 
             {
