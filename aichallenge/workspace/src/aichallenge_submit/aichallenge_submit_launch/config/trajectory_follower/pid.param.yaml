@@ -4,10 +4,10 @@
     delay_compensation_time: 1.0
 
     enable_smooth_stop: true
-    enable_overshoot_emergency: true
-    enable_large_tracking_error_emergency: true
+    enable_overshoot_emergency: false
+    enable_large_tracking_error_emergency: false
     enable_slope_compensation: true
-    enable_keep_stopped_until_steer_convergence: true
+    enable_keep_stopped_until_steer_convergence: false
 
     # state transition
     drive_state_stop_dist: 0.5
