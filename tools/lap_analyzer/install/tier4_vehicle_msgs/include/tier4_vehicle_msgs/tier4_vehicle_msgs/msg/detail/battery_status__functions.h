@@ -1,0 +1,1 @@
+/home/banban/AIC2025/racing_final_2025_push/tools/lap_analyzer/build/tier4_vehicle_msgs/rosidl_generator_c/tier4_vehicle_msgs/msg/detail/battery_status__functions.h
