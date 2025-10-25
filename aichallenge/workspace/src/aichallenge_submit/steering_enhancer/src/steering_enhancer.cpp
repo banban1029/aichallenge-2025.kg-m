@@ -10,6 +10,8 @@
 #include <memory>
 #include <thread>
 
+#define N 12
+
 using std::placeholders::_1;
 using AckermannControlCommand = autoware_auto_control_msgs::msg::AckermannControlCommand;
 using VelocityReport = autoware_auto_vehicle_msgs::msg::VelocityReport;
@@ -35,13 +37,13 @@ class SteeringEnhancer : public rclcpp::Node
         //パラメータの初期化
         steer_gain_ = this->declare_parameter("steer", 1.6);
         acc_offset_ = this->declare_parameter("acc", 0.0);
-        for (int i = 0; i <= 5; i++){
+        for (int i = 0; i < N; i++){
             steer_gains_[i] = steer_gain_;
             acc_offsets_[i] = acc_offset_;
         }
 
         //ダミーパラメータの宣言
-        for (int i = 0; i <= 5; i++){
+        for (int i = 0; i < N; i++){
             this->declare_parameter("steer" + std::to_string(i), 1.6);
             this->declare_parameter("acc" + std::to_string(i), 0.0);
         }
@@ -69,8 +71,9 @@ class SteeringEnhancer : public rclcpp::Node
     rclcpp::TimerBase::SharedPtr timer_;
     float steer_gain_;
     float acc_offset_;
-    float steer_gains_[6];
-    float acc_offsets_[6];
+    float steer_gains_[12];
+    float acc_offsets_[12];
+    size_t indexs_[12] = {117, 8, 18, 25, 35, 45, 55, 62, 71, 81, 89, 95};
     
 
     struct Point {
@@ -86,41 +89,23 @@ class SteeringEnhancer : public rclcpp::Node
         AckermannControlCommand msg_pub = AckermannControlCommand();
         msg_pub = msg;
 
-        if(last_section_idx_.has_value() && false)
+        if(last_section_idx_.has_value())
         {        
-            if (last_section_idx_.value() >= 117 && last_section_idx_.value() <= 6
-                || last_section_idx_.value() >= 35 && last_section_idx_.value() <= 44) { //ストレート
-            
-                msg_pub.lateral.steering_tire_angle = steer_gains_[0] * msg.lateral.steering_tire_angle;
-                msg_pub.longitudinal.acceleration =  msg.longitudinal.acceleration + acc_offsets_[0];
-            } 
-            else if (last_section_idx_.value() >= 7 && last_section_idx_.value() <= 34) { //1,2コーナー
-            
-                msg_pub.lateral.steering_tire_angle = steer_gains_[1] * msg.lateral.steering_tire_angle;
-                msg_pub.longitudinal.acceleration =  msg.longitudinal.acceleration + acc_offsets_[1];
+            for (int i = 0; i < N; i++)
+            {
+                if (i == 0) {
+                    if (last_section_idx_.value() >= indexs_[0] || last_section_idx_.value() < indexs_[1]) {
+                        msg_pub.lateral.steering_tire_angle = steer_gains_[0] * msg.lateral.steering_tire_angle;
+                        msg_pub.longitudinal.acceleration =  msg.longitudinal.acceleration + acc_offsets_[0];
+                    }
+                }
+                else {
+                    if (last_section_idx_.value() >= indexs_[i] && last_section_idx_.value() < indexs_[i + 1]) {
+                        msg_pub.lateral.steering_tire_angle = steer_gains_[i] * msg.lateral.steering_tire_angle;
+                        msg_pub.longitudinal.acceleration =  msg.longitudinal.acceleration + acc_offsets_[i];
+                    }
+                }
             }
-            else if (last_section_idx_.value() >= 45 && last_section_idx_.value() <= 59) { //3コーナー
-            
-                msg_pub.lateral.steering_tire_angle = steer_gains_[2] * msg.lateral.steering_tire_angle;
-                msg_pub.longitudinal.acceleration =  msg.longitudinal.acceleration + acc_offsets_[2];
-            }
-            else if (last_section_idx_.value() >= 60 && last_section_idx_.value() <= 71) { //ヘアピンカーブ
-            
-                msg_pub.lateral.steering_tire_angle = steer_gains_[3] * msg.lateral.steering_tire_angle;
-                msg_pub.longitudinal.acceleration =  msg.longitudinal.acceleration + acc_offsets_[3];
-            }
-            else if (last_section_idx_.value() >= 72 && last_section_idx_.value() <= 95) { //テクニカル
-                msg_pub.lateral.steering_tire_angle = steer_gains_[4] * msg.lateral.steering_tire_angle;
-                msg_pub.longitudinal.acceleration =  msg.longitudinal.acceleration + acc_offsets_[4];
-            }
-            else if (last_section_idx_.value() >= 96 && last_section_idx_.value() <= 116) { //高速
-                msg_pub.lateral.steering_tire_angle = steer_gains_[5] * msg.lateral.steering_tire_angle;
-                msg_pub.longitudinal.acceleration =  msg.longitudinal.acceleration + acc_offsets_[5];
-            }
-            else {
-                msg_pub.lateral.steering_tire_angle = steer_gain_ * msg.lateral.steering_tire_angle;
-                msg_pub.longitudinal.acceleration =  msg.longitudinal.acceleration + acc_offset_;
-            }     
         }
         else{
             msg_pub.lateral.steering_tire_angle = steer_gain_ * msg.lateral.steering_tire_angle;
@@ -141,9 +126,6 @@ class SteeringEnhancer : public rclcpp::Node
     //位置情報から最も近いidxを取得する
     size_t get_idx(double x, double y)
     {
-        if (section_line_.empty()) {
-            return 0;
-        }
         size_t max_len = section_line_.size();
         size_t closest_idx = 0;
         // 初回実行時: 全域を探索
@@ -208,14 +190,15 @@ class SteeringEnhancer : public rclcpp::Node
                 if (param.get_type() == rclcpp::ParameterType::PARAMETER_DOUBLE ||
                     param.get_type() == rclcpp::ParameterType::PARAMETER_INTEGER) 
                 {
-                    int num = param.get_name().back() -'0';
-
                     //パラメータ変数の更新
-                    if(num >=0 && num <=5)
-                        steer_gains_[num] = param.as_double();
-                    else{
-                        steer_gain_ = param.as_double();
-                        for (int i = 0; i <= 5; i++){ steer_gains_[i] = steer_gain_; }}
+                    if(param.get_name().size() == 5) {
+                        steer_gain_= param.as_double();
+                        for (int i = 0; i < N; i++){ steer_gains_[i] = steer_gain_; }
+                    }
+                    else {
+                        int num = std::stoi(param.get_name().substr(5));
+                        if(num >=0 && num <N) steer_gains_[num] = param.as_double();
+                    }
                     
                     //リザルトだとかログだとか
                     result.reason = "";
@@ -238,14 +221,17 @@ class SteeringEnhancer : public rclcpp::Node
                 if (param.get_type() == rclcpp::ParameterType::PARAMETER_DOUBLE ||
                     param.get_type() == rclcpp::ParameterType::PARAMETER_INTEGER) 
                 {
-                    int num = param.get_name().back() -'0';
+                    
 
                     //パラメータ変数の更新
-                    if(num >=0 && num <=5)
-                        acc_offsets_[num] = param.as_double();
-                    else{
+                    if(param.get_name().size() == 3) {
                         acc_offset_ = param.as_double();
-                        for (int i = 0; i <= 5; i++){ acc_offsets_[i] = steer_gain_; }}
+                        for (int i = 0; i < N; i++){ acc_offsets_[i] = acc_offset_; }
+                    }
+                    else {
+                        int num = std::stoi(param.get_name().substr(3));
+                        if(num >=0 && num <N) acc_offsets_[num] = param.as_double();
+                    }
 
                     //リザルトだとかログだとか
                     result.reason = "";
@@ -279,7 +265,7 @@ class SteeringEnhancer : public rclcpp::Node
             log_msg += std::to_string(last_section_idx_.value()) + "th idx\n";
 
         log_msg += "\n master " + std::to_string(steer_gain_).substr(0,3) + "   " + std::to_string(acc_offset_).substr(0,3);
-        for (int i = 0; i <= 5; i++)
+        for (int i = 0; i < N; i++)
         {
             log_msg += "\n   " + std::to_string(i) + "    " 
                 + std::to_string(steer_gains_[i]).substr(0,3) + "   " + std::to_string(acc_offsets_[i]).substr(0,3) ;
