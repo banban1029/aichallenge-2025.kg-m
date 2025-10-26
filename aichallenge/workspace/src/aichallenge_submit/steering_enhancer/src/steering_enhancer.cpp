@@ -158,7 +158,7 @@ class SteeringEnhancer : public rclcpp::Node
 
             // 誤差が5m以上の場合 (25.0は5の2乗)、再探索を実行
             if (min_dist_sq_window >= 25.0) {
-                RCLCPP_WARN(this->get_logger(), "Large error detected. Performing full re-search.");
+                //RCLCPP_WARN(this->get_logger(), "Large error detected. Performing full re-search.");
                 double min_dist_sq_full = std::numeric_limits<double>::max();
                 for (size_t i = 0; i < max_len; ++i) {
                     double dist_sq = std::pow(section_line_[i].x - x, 2) + std::pow(section_line_[i].y - y, 2);
